@@ -4,7 +4,7 @@ import { initializeApp } from 'firebase/app';
 import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
 import { getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc } from 'firebase/firestore';
 
-// --- ��ר���� Firebase ��ʵ���� ---
+// --- 你专属的 Firebase 真实配置 ---
 const firebaseConfig = {
   apiKey: "AIzaSyAlV3mEsqGsaDVHShRlrIx3U2UWNYJr6gI",
   authDomain: "perler-app.firebaseapp.com",
@@ -16,18 +16,18 @@ const firebaseConfig = {
 
 let app, auth, db;
 try {
-  // ��ȷ��Ψһ�ĳ�ʼ����ʽ
+  // 正确且唯一的初始化方式
   app = initializeApp(firebaseConfig);
   auth = getAuth(app);
   db = getFirestore(app);
 } catch (e) {
-  console.warn('Firebase ��ʼ��ʧ�ܣ��������������', e);
+  console.warn('Firebase 初始化失败，请检查网络或配置', e);
 }
 
-// ��Ŀ�̶�ID
+// 项目固定ID
 const appId = 'perler-couples-app';
 
-// ������ Mard ƴ��ɫ�� (����ר��ɫ����)
+// 完整的 Mard 拼豆色卡 (情侣专属色卡库)
 const MARD_PALETTE = [
   { id: 'A1', name: 'A1', rgb: [250, 245, 205] },
   { id: 'A2', name: 'A2', rgb: [252, 254, 214] },
@@ -252,7 +252,7 @@ const MARD_PALETTE = [
   { id: 'M15', name: 'M15', rgb: [116, 125, 122] }
 ];
 
-// ��������������ɫ��ȡ�㷨
+// 内置轻量级主题色提取算法
 const getDominantColors = (img, maxColors) => {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
@@ -301,7 +301,7 @@ const getDominantColors = (img, maxColors) => {
     .slice(0, maxColors);
 };
 
-// ���õ�ͼƬ���ӻ��ü����
+// 内置的图片可视化裁剪组件
 const ImageCropper = ({ src, onCrop, onCancel }) => {
   const [crop, setCrop] = useState({ x: 0, y: 0, width: 100, height: 100 });
   const containerRef = useRef(null);
@@ -381,8 +381,8 @@ const ImageCropper = ({ src, onCrop, onCancel }) => {
   return (
     <div className="fixed inset-0 z-[200] bg-black/90 flex flex-col items-center justify-center p-4 backdrop-blur-sm">
       <div className="text-white mb-6 text-center">
-        <h3 className="text-2xl font-bold mb-2 flex items-center justify-center"><Crop className="w-6 h-6 mr-2"/> �ü�����Ҫ�ı�Ե</h3>
-        <p className="text-sm text-gray-300">�����·�ͼƬ��ֱ��<span className="text-rose-400 font-bold">��ס����ק</span>��һ����Ҫ�����Ŀ�<br/>���粻��Ҫ�ü���ֱ�ӵ��ȷ�ϼ��ɣ�</p>
+        <h3 className="text-2xl font-bold mb-2 flex items-center justify-center"><Crop className="w-6 h-6 mr-2"/> 裁剪不需要的边缘</h3>
+        <p className="text-sm text-gray-300">请在下方图片上直接<span className="text-rose-400 font-bold">按住并拖拽</span>出一个想要保留的框。<br/>（如不需要裁剪，直接点击确认即可）</p>
       </div>
 
       <div
@@ -410,15 +410,15 @@ const ImageCropper = ({ src, onCrop, onCancel }) => {
       </div>
 
       <div className="mt-8 flex gap-4">
-        <button onClick={onCancel} className="px-6 py-2.5 rounded-xl bg-gray-800 text-gray-300 hover:bg-gray-700 font-medium transition-colors">ȡ��</button>
-        <button onClick={handleConfirm} className="px-8 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 text-white hover:from-rose-600 hover:to-pink-600 font-bold shadow-lg shadow-rose-500/30 transition-all">ȷ��ʹ��</button>
+        <button onClick={onCancel} className="px-6 py-2.5 rounded-xl bg-gray-800 text-gray-300 hover:bg-gray-700 font-medium transition-colors">取消</button>
+        <button onClick={handleConfirm} className="px-8 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 text-white hover:from-rose-600 hover:to-pink-600 font-bold shadow-lg shadow-rose-500/30 transition-all">确认使用</button>
       </div>
     </div>
   );
 };
 
 export default function App() {
-  // ȫ�ּ���Ȩ״̬
+  // 全局及鉴权状态
   const [roomKey, setRoomKey] = useState(() => localStorage.getItem('perler-room-key'));
   const [accountName, setAccountName] = useState(() => localStorage.getItem('perler-account-name'));
   const [firebaseUser, setFirebaseUser] = useState(null);
@@ -426,7 +426,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('generator');
   const [toastMsg, setToastMsg] = useState(null); 
   
-  // ������״̬
+  // 生成器状态
   const [rawImageSrc, setRawImageSrc] = useState(null);
   const [isCropping, setIsCropping] = useState(false);  
   const [imageSrc, setImageSrc] = useState(null);       
@@ -440,7 +440,7 @@ export default function App() {
   const [beadStats, setBeadStats] = useState({ width: 0, height: 0, total: 0 });
   const [colorStats, setColorStats] = useState([]); 
 
-  // ��������״̬
+  // 画布交互状态
   const [patternGrid, setPatternGrid] = useState(null);
   const [history, setHistory] = useState([]);
   const [editTool, setEditTool] = useState(null); 
@@ -456,7 +456,7 @@ export default function App() {
   const canvasRef = useRef(null);
   const originalImageRef = useRef(null);
 
-  // �ռ�״̬
+  // 日记状态
   const [journalEntries, setJournalEntries] = useState(() => {
     try {
       const saved = localStorage.getItem('perler-couples-journal');
@@ -475,17 +475,13 @@ export default function App() {
     setTimeout(() => setToastMsg(null), 3000);
   };
 
-  // --- ��ʼ�� Firebase Auth ---
+  // --- 初始化 Firebase Auth ---
   useEffect(() => {
     if (!auth) return;
     const initAuth = async () => {
       try {
-        // �����������Ԥ�� token ������ʹ��
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
+        // 既然已经绑定了自己的数据库，直接使用匿名登录即可，移除平台测试专属的 Token 逻辑
+        await signInAnonymously(auth);
       } catch (e) {
         console.error("Auth init error", e);
       }
@@ -495,37 +491,37 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  // --- ʵʱ�����ƶ����ݿ�ͬ�� ---
+  // --- 实时监听云端数据库同步 ---
   useEffect(() => {
     if (!firebaseUser || !roomKey || !db) return;
     
     const q = collection(db, 'artifacts', appId, 'public', 'data', 'perler_journals');
     const unsubscribe = onSnapshot(q, (snapshot) => {
         const allDocs = snapshot.docs.map(d => ({id: d.id, ...d.data()}));
-        // �ڴ��й��˳���ǰ����(����)��ר����¼
+        // 内存中过滤出当前房间(情侣)的专属记录
         const myDocs = allDocs.filter(d => d.roomKey === roomKey);
         myDocs.sort((a,b) => b.createdAt - a.createdAt);
         setJournalEntries(myDocs);
     }, (error) => {
         console.error("Firestore sync error", error);
-        showToast("?? ͬ���ƶ�����ʧ��");
+        showToast("⚠️ 同步云端数据失败");
     });
     return () => unsubscribe();
   }, [firebaseUser, roomKey]);
 
-  // --- ���߱��ؽ���������� ---
+  // --- 离线本地降级保存防丢 ---
   useEffect(() => {
     if (!db) {
       try {
         localStorage.setItem('perler-couples-journal', JSON.stringify(journalEntries));
       } catch (e) {
         console.error("Storage Error:", e);
-        showToast("?? ���ش洢�ռ�����������ɾ�������ɵ��ռǼ�¼��");
+        showToast("⚠️ 本地存储空间已满！请先删除几条旧的日记记录。");
       }
     }
   }, [journalEntries]);
 
-  // ���� Esc ���˳�ȫ��
+  // 监听 Esc 键退出全屏
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && isFullscreen) setIsFullscreen(false);
@@ -534,17 +530,17 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isFullscreen]);
 
-  // --- �û���֤�˳� ---
+  // --- 用户认证退出 ---
   const handleLogout = () => {
     localStorage.removeItem('perler-room-key');
     localStorage.removeItem('perler-account-name');
     setRoomKey(null);
     setAccountName(null);
-    setJournalEntries([]); // ����ڴ����ݣ���ֹ����
-    showToast("�Ѱ�ȫ�˳����ǵ�ר���ռ�");
+    setJournalEntries([]); // 清空内存数据，防止串号
+    showToast("已安全退出你们的专属空间");
   };
 
-  // --- ͼֽ���ɼ������߼����ֲ��� ---
+  // --- 图纸生成及画布逻辑保持不变 ---
   const handleImageUpload = (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -638,7 +634,7 @@ export default function App() {
         if (uniqueMap.size > 0) activePalette = Array.from(uniqueMap.values());
       }
     } catch (e) {
-      console.warn("����ɫ��ȡʧ�ܣ����˵�ȫ��ɫ��", e);
+      console.warn("主题色提取失败，回退到全局色卡", e);
     }
 
     const newGrid = [];
@@ -1018,38 +1014,38 @@ export default function App() {
            setDraftPattern(null);
            setFormFinishedImg(null);
            setFormNotes('');
-           showToast("? ���䱣��ɹ���(���޷�ͬ�����ƶ�)");
+           showToast("🎉 记忆保存成功！(已无缝同步至云端)");
        } catch(e) {
            console.error("Save error:", e);
-           showToast("?? �ƶ˱���ʧ�ܣ�������������");
+           showToast("⚠️ 云端保存失败，请检查网络重试");
        }
     } else {
        setJournalEntries([newEntry, ...journalEntries]);
        setDraftPattern(null);
        setFormFinishedImg(null);
        setFormNotes('');
-       showToast("? ����ɹ���(��ǰΪ����ģʽ)");
+       showToast("🎉 保存成功！(当前为本地模式)");
     }
   };
 
   const deleteEntry = async (id) => {
-    if (window.confirm('ȷ��Ҫɾ��������ͬ������')) {
+    if (window.confirm('确定要删除这条共同记忆吗？')) {
       if (db) {
          try {
              await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'perler_journals', id));
-             showToast("�Ѵ��ƶ�ɾ���ü�¼");
+             showToast("已从云端删除该记录");
          } catch(e) {
              console.error("Delete error", e);
-             showToast("?? ɾ��ʧ��");
+             showToast("⚠️ 删除失败");
          }
       } else {
          setJournalEntries(journalEntries.filter(entry => entry.id !== id));
-         showToast("��ɾ�����ؼ�¼");
+         showToast("已删除本地记录");
       }
     }
   };
 
-  // --- ר����Ȩ��¼ҳ��Ⱦ ---
+  // --- 专属鉴权登录页渲染 ---
   if (!roomKey) {
     const handleAuthSubmit = async (e) => {
       e.preventDefault();
@@ -1069,12 +1065,12 @@ export default function App() {
         setAccountName(shortName);
         
         if (!db) {
-            showToast("?? ��ǰδ���������ݿ⣬�ռǽ��������ڱ�����");
+            showToast("⚠️ 当前未配置云数据库，日记将仅保存在本机。");
         } else {
-            showToast("? ��ӭ�������ǵ�ƴ���ռ䣡");
+            showToast("💕 欢迎来到你们的拼豆空间！");
         }
       } catch(err) {
-        showToast("��¼У�鷢������");
+        showToast("登录校验发生错误");
       }
     };
 
@@ -1090,27 +1086,27 @@ export default function App() {
                 <div className="bg-gradient-to-br from-rose-400 to-pink-500 w-20 h-20 rounded-3xl mx-auto flex items-center justify-center shadow-lg shadow-rose-200 transform rotate-3">
                     <Heart className="text-white w-10 h-10 fill-current -rotate-3" />
                 </div>
-                <h1 className="text-2xl md:text-3xl font-extrabold text-rose-950 tracking-tight mt-4">ƴ������ͼ��</h1>
-                <p className="text-sm text-rose-500/80 font-medium">�ƶ����ñ������ǵ�ÿһ����Ѫ</p>
+                <h1 className="text-2xl md:text-3xl font-extrabold text-rose-950 tracking-tight mt-4">拼豆记忆图册</h1>
+                <p className="text-sm text-rose-500/80 font-medium">云端永久保存你们的每一次心血</p>
             </div>
             
             <div className="bg-rose-50/50 p-4 rounded-2xl text-xs md:text-sm text-rose-800/80 leading-relaxed border border-rose-100">
-                <span className="font-bold text-rose-500">? ����ָ�ϣ�</span>���跱��ע�ᡣ��һ��ʹ��ֱ��������Ҫ�󶨵���������뼴�ɴ������䡣֮���������ֻ���ƽ������ͬ�����˺����룬�ռ����ݾͻ�<span className="font-bold text-rose-600">�漣���ͬ��������</span>
+                <span className="font-bold text-rose-500">💡 懒人指南：</span>无需繁琐注册。第一次使用直接填入想要绑定的邮箱和密码即可创建房间。之后在任意手机、平板输入同样的账号密码，日记数据就会<span className="font-bold text-rose-600">奇迹般地同步过来！</span>
             </div>
 
             <div className="space-y-5">
                 <div>
-                   <label className="text-sm font-bold text-rose-900 block mb-2 ml-1">����ʶ������</label>
+                   <label className="text-sm font-bold text-rose-900 block mb-2 ml-1">情侣识别邮箱</label>
                    <input name="email" type="email" required placeholder="love@example.com" className="w-full px-5 py-3.5 rounded-2xl border border-rose-100 bg-gray-50/50 focus:bg-white focus:ring-2 focus:ring-rose-400 focus:border-rose-400 focus:outline-none transition-all placeholder:text-gray-300 text-gray-700" />
                 </div>
                 <div>
-                   <label className="text-sm font-bold text-rose-900 block mb-2 ml-1">���ǵİ��� (����)</label>
-                   <input name="password" type="password" required placeholder="������������֪���ļ����յ�" className="w-full px-5 py-3.5 rounded-2xl border border-rose-100 bg-gray-50/50 focus:bg-white focus:ring-2 focus:ring-rose-400 focus:border-rose-400 focus:outline-none transition-all placeholder:text-gray-300 text-gray-700" />
+                   <label className="text-sm font-bold text-rose-900 block mb-2 ml-1">你们的暗号 (密码)</label>
+                   <input name="password" type="password" required placeholder="建议输入你们知道的纪念日等" className="w-full px-5 py-3.5 rounded-2xl border border-rose-100 bg-gray-50/50 focus:bg-white focus:ring-2 focus:ring-rose-400 focus:border-rose-400 focus:outline-none transition-all placeholder:text-gray-300 text-gray-700" />
                 </div>
             </div>
 
             <button type="submit" className="w-full py-4 bg-gradient-to-r from-rose-500 to-pink-500 text-white rounded-2xl font-bold shadow-lg shadow-rose-500/30 hover:shadow-rose-500/50 hover:-translate-y-0.5 active:translate-y-0 transition-all text-lg">
-                �����ǵ��ռǱ�
+                打开我们的日记本
             </button>
          </form>
       </div>
@@ -1118,11 +1114,11 @@ export default function App() {
   }
 
 
-  // --- ��������Ⱦ ---
+  // --- 主界面渲染 ---
   return (
     <div className="min-h-screen bg-rose-50 p-4 md:p-6 font-sans text-gray-800 relative">
       
-      {/* ȫ����Ϣ��ʾ�� (Toast) */}
+      {/* 全局消息提示框 (Toast) */}
       {toastMsg && (
         <div className="fixed top-6 left-1/2 transform -translate-x-1/2 z-[999] bg-rose-500 text-white px-6 py-3 rounded-full shadow-2xl font-medium animate-in slide-in-from-top-10 fade-in duration-300 flex items-center">
           <AlertCircle className="w-5 h-5 mr-2" />
@@ -1132,7 +1128,7 @@ export default function App() {
 
       <div className="max-w-6xl mx-auto space-y-6">
         
-        {/* Header & ���� */}
+        {/* Header & 导航 */}
         <header className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-rose-200 gap-4">
           <div className="flex items-center justify-between w-full md:w-auto">
               <div className="flex items-center space-x-3">
@@ -1140,12 +1136,12 @@ export default function App() {
                   <Heart className="text-white w-6 h-6 fill-current" />
                 </div>
                 <div>
-                  <h1 className="text-2xl font-bold text-rose-900">ƴ������ͼ��</h1>
-                  <p className="text-sm text-rose-600/80">�������ǵ�����ƴ��ʱ��</p>
+                  <h1 className="text-2xl font-bold text-rose-900">拼豆记忆图册</h1>
+                  <p className="text-sm text-rose-600/80">属于我们的浪漫拼豆时光</p>
                 </div>
               </div>
               
-              {/* �ƶ�����ʾ�ļ����û���Ϣ */}
+              {/* 移动端显示的极简用户信息 */}
               <div className="md:hidden flex items-center gap-2">
                  <button onClick={handleLogout} className="p-2 text-rose-400 hover:text-rose-600 hover:bg-rose-100 rounded-lg transition-colors">
                      <LogOut className="w-5 h-5" />
@@ -1162,7 +1158,7 @@ export default function App() {
                   }`}
                 >
                   <Wand2 className="w-4 h-4 mr-2" />
-                  ����ͼֽ
+                  制作图纸
                 </button>
                 <button
                   onClick={() => setActiveTab('journal')}
@@ -1171,41 +1167,41 @@ export default function App() {
                   }`}
                 >
                   <BookHeart className="w-4 h-4 mr-2" />
-                  �ռǴ���
+                  日记大厅
                   {journalEntries.length > 0 && (
                     <span className="ml-2 bg-rose-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">{journalEntries.length}</span>
                   )}
                 </button>
               </div>
 
-              {/* PC����ʾ���˺���Ϣ */}
+              {/* PC端显示的账号信息 */}
               <div className="hidden md:flex items-center gap-3 pl-2 border-l border-rose-200">
                 <div className="text-xs text-rose-700 font-medium bg-rose-100 px-3 py-1.5 rounded-full flex items-center shadow-inner border border-rose-200/50">
                    <KeyRound className="w-3.5 h-3.5 mr-1.5 opacity-70" />
                    ID: {accountName}
                 </div>
-                <button onClick={handleLogout} className="text-gray-400 hover:text-rose-500 transition-colors p-1" title="�˳��ռ�">
+                <button onClick={handleLogout} className="text-gray-400 hover:text-rose-500 transition-colors p-1" title="退出空间">
                    <LogOut className="w-4 h-4" />
                 </button>
               </div>
           </div>
         </header>
 
-        {/* ================= ģ��һ��ͼֽ������ ================= */}
+        {/* ================= 模块一：图纸生成器 ================= */}
         {activeTab === 'generator' && (
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 animate-in fade-in duration-300">
             
-            {/* ��������� */}
+            {/* 左侧控制面板 */}
             <div className="lg:col-span-1 space-y-6 bg-white p-6 rounded-2xl shadow-sm border border-rose-100 h-fit relative overflow-hidden">
               <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-rose-300 to-pink-400"></div>
               
-              {/* �ϴ��� */}
+              {/* 上传区 */}
               <div>
-                <label className="block text-sm font-semibold text-rose-900 mb-2">1. ѡһ�����ǵ���Ƭ</label>
+                <label className="block text-sm font-semibold text-rose-900 mb-2">1. 选一张我们的照片</label>
                 <div className="flex gap-3">
                   <label className="flex-1 flex flex-col items-center justify-center h-28 border-2 border-dashed border-rose-200 bg-rose-50/50 rounded-xl cursor-pointer hover:bg-rose-100/50 transition-colors">
                     <Upload className="w-6 h-6 text-rose-400 mb-2" />
-                    <p className="text-xs text-rose-600/70 font-medium">����ϴ�</p>
+                    <p className="text-xs text-rose-600/70 font-medium">点击上传</p>
                     <input type="file" className="hidden" accept="image/*" onChange={handleImageUpload} />
                   </label>
                   {rawImageSrc && (
@@ -1214,40 +1210,40 @@ export default function App() {
                       className="flex-1 flex flex-col items-center justify-center h-28 border border-rose-200 bg-white rounded-xl shadow-sm hover:bg-rose-50 transition-colors"
                     >
                       <Crop className="w-6 h-6 text-rose-500 mb-2" />
-                      <p className="text-xs text-rose-600/70 font-medium">���²ü���Ե</p>
+                      <p className="text-xs text-rose-600/70 font-medium">重新裁剪边缘</p>
                     </button>
                   )}
                 </div>
               </div>
 
-              {/* ������ */}
+              {/* 设置区 */}
               <div className="space-y-5">
                 <h3 className="text-sm font-semibold text-rose-900 flex items-center">
                   <Settings className="w-4 h-4 mr-2 text-rose-500" />
-                  2. ����ͼֽϸ��
+                  2. 调整图纸细节
                 </h3>
                 
-                {/* ƴ���������� */}
+                {/* 拼豆数量滑块 */}
                 <div>
                   <label className="flex justify-between text-sm text-rose-800 mb-1">
-                    <span>����ƴ������:</span>
-                    <span className="font-bold text-rose-600">{beadWidth} ��</span>
+                    <span>横向拼豆数量:</span>
+                    <span className="font-bold text-rose-600">{beadWidth} 颗</span>
                   </label>
                   <input 
                     type="range" min="10" max="150" step="1" 
                     value={beadWidth} onChange={(e) => setBeadWidth(parseInt(e.target.value))}
                     className="w-full h-2 bg-rose-100 rounded-lg appearance-none cursor-pointer accent-rose-500"
                   />
-                  <p className="text-xs text-rose-400 mt-1">��ֵԽ��ϸ��Խ�ã���Ҳ��Ҫ��������Ŷ</p>
+                  <p className="text-xs text-rose-400 mt-1">数值越大细节越好，但也需要更多耐心哦</p>
                 </div>
 
-                {/* Color Thief ���ܽ������ */}
+                {/* Color Thief 智能降噪面板 */}
                 <div className="bg-rose-50 p-3 rounded-xl border border-rose-100 space-y-3">
                   
-                  {/* �Զ�ȥ������ UI */}
+                  {/* 自动去背开关 UI */}
                   <div className="flex items-center justify-between border-b border-rose-100/60 pb-3">
                     <label className="text-sm font-medium text-rose-800 flex items-center">
-                      <Eraser className="w-4 h-4 mr-1.5 text-rose-500" /> �Զ�ȥ����ɫ����
+                      <Eraser className="w-4 h-4 mr-1.5 text-rose-500" /> 自动去除纯色背景
                     </label>
                     <button 
                       onClick={() => setAutoRemoveBg(!autoRemoveBg)}
@@ -1259,7 +1255,7 @@ export default function App() {
 
                   <div className="flex items-center justify-between">
                     <label className="text-sm font-medium text-rose-800 flex items-center">
-                      <Wand2 className="w-4 h-4 mr-1.5 text-rose-500" /> ����ɫ�ʾ���
+                      <Wand2 className="w-4 h-4 mr-1.5 text-rose-500" /> 智能色彩净化
                     </label>
                     <button 
                       onClick={() => setUseColorThief(!useColorThief)}
@@ -1271,8 +1267,8 @@ export default function App() {
                   {useColorThief && (
                     <div>
                       <label className="flex justify-between text-xs text-rose-700 mb-1">
-                        <span>��ȡ��ɫ����:</span>
-                        <span className="font-semibold">{maxColors} ɫ</span>
+                        <span>提取主色数量:</span>
+                        <span className="font-semibold">{maxColors} 色</span>
                       </label>
                       <input 
                         type="range" min="5" max="50" step="1" 
@@ -1283,10 +1279,10 @@ export default function App() {
                   )}
                 </div>
 
-                {/* ������ɫ����ʾ���� */}
+                {/* 网格与色号显示开关 */}
                 <div className="space-y-3 pt-2">
                   <div className="flex items-center justify-between">
-                    <label className="text-sm text-rose-800">��ʾ��������:</label>
+                    <label className="text-sm text-rose-800">显示辅助网格:</label>
                     <button 
                       onClick={() => setShowGrid(!showGrid)}
                       className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${showGrid ? 'bg-rose-500' : 'bg-gray-300'}`}
@@ -1295,7 +1291,7 @@ export default function App() {
                     </button>
                   </div>
                   <div className="flex items-center justify-between">
-                    <label className="text-sm text-rose-800">��ʾƴ��ɫ��:</label>
+                    <label className="text-sm text-rose-800">显示拼豆色号:</label>
                     <button 
                       onClick={() => setShowBeadId(!showBeadId)}
                       className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${showBeadId ? 'bg-rose-500' : 'bg-gray-300'}`}
@@ -1306,7 +1302,7 @@ export default function App() {
                 </div>
               </div>
 
-              {/* ������ť�� */}
+              {/* 动作按钮组 */}
               <div className="pt-4 border-t border-rose-100 space-y-3">
                 <button 
                   onClick={handleSaveToJournal}
@@ -1314,7 +1310,7 @@ export default function App() {
                   className="w-full flex items-center justify-center py-3 px-4 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 text-white font-medium hover:from-rose-600 hover:to-pink-600 shadow-md shadow-rose-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <BookHeart className="w-5 h-5 mr-2" />
-                  ȥд�ռ� (����ͼֽ)
+                  去写日记 (保存图纸)
                 </button>
                 <button 
                   onClick={handleExport}
@@ -1322,24 +1318,24 @@ export default function App() {
                   className="w-full flex items-center justify-center py-2 px-4 rounded-xl bg-rose-50 text-rose-600 font-medium border border-rose-200 hover:bg-rose-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Download className="w-4 h-4 mr-2" />
-                  ������ͼֽ
+                  仅下载图纸
                 </button>
               </div>
 
-              {/* ͳ����Ϣ����ɫ�嵥 */}
+              {/* 统计信息与颜色清单 */}
               {imageSrc && (
                 <div className="bg-rose-50/80 p-4 rounded-xl text-sm border border-rose-100 flex flex-col max-h-[400px]">
                   <div className="pb-3 flex-shrink-0">
                     <strong className="flex items-center text-rose-900 mb-1 text-base">
-                      <Grid3X3 className="w-5 h-5 mr-1.5 text-rose-500"/> Ԥ���ö���{beadStats.total} ��
+                      <Grid3X3 className="w-5 h-5 mr-1.5 text-rose-500"/> 预计用豆：{beadStats.total} 颗
                     </strong>
-                    <span className="text-rose-600/80 text-xs ml-6">ͼֽ�ߴ�: �� {beadStats.width} �� �� {beadStats.height} ��</span>
+                    <span className="text-rose-600/80 text-xs ml-6">图纸尺寸: 宽 {beadStats.width} × 高 {beadStats.height} 颗</span>
                   </div>
                   
                   {colorStats.length > 0 && (
                     <div className="pt-3 border-t border-rose-200 flex-1 overflow-hidden flex flex-col">
                       <strong className="flex items-center text-rose-900 mb-2 flex-shrink-0">
-                        <Palette className="w-4 h-4 mr-1.5 text-rose-500"/> �����嵥 (Mardɫ��)
+                        <Palette className="w-4 h-4 mr-1.5 text-rose-500"/> 用料清单 (Mard色号)
                       </strong>
                       <div className="overflow-y-auto space-y-1.5 pr-1" style={{ scrollbarWidth: 'thin' }}>
                         {colorStats.map((color) => (
@@ -1361,7 +1357,7 @@ export default function App() {
               )}
             </div>
 
-            {/* �Ҳ�Ԥ����� */}
+            {/* 右侧预览面板 */}
             <div className={
               isFullscreen 
                 ? "fixed inset-0 z-[100] bg-white p-4 md:p-8 flex flex-col overflow-hidden animate-in zoom-in-95 duration-200" 
@@ -1372,64 +1368,64 @@ export default function App() {
               <div className="flex items-center justify-between mb-4 shrink-0">
                 <h2 className="text-lg font-semibold text-rose-900 flex items-center">
                   <ImageIcon className="w-5 h-5 mr-2 text-rose-400" />
-                  ͼֽԤ����༭
+                  图纸预览与编辑
                 </h2>
                 
-                {/* �����༭������ */}
+                {/* 画布编辑工具栏 */}
                 {patternGrid && (
                   <div className="flex items-center bg-rose-50 rounded-lg p-1 border border-rose-100 shadow-sm">
                     <button
                       onClick={() => setEditTool(null)}
                       className={`p-1.5 rounded-md transition-colors ${!editTool ? 'bg-white text-rose-600 shadow-sm border border-rose-200' : 'text-rose-400 hover:text-rose-600'}`}
-                      title="��ק/Ԥ��"
+                      title="拖拽/预览"
                     ><MousePointer2 className="w-4 h-4" /></button>
                     <div className="w-px h-4 bg-rose-200 mx-1"></div>
                     <button
                       onClick={() => setEditTool('eraser')}
                       className={`p-1.5 rounded-md transition-colors ${editTool === 'eraser' ? 'bg-rose-500 text-white shadow-sm' : 'text-rose-400 hover:text-rose-600'}`}
-                      title="�����ʣ���ס������Ҫ������"
+                      title="擦除笔：按住擦除不要的像素"
                     ><Eraser className="w-4 h-4" /></button>
                     <button
                       onClick={() => setEditTool('magic')}
                       className={`p-1.5 rounded-md transition-colors ${editTool === 'magic' ? 'bg-rose-500 text-white shadow-sm' : 'text-rose-400 hover:text-rose-600'}`}
-                      title="ħ���ʣ����ɫ����������޸�/����"
+                      title="魔法笔：点击色块进行整体修改/擦除"
                     ><Wand2 className="w-4 h-4" /></button>
                     <div className="w-px h-4 bg-rose-200 mx-1"></div>
                     <button
                       onClick={handleUndo}
                       disabled={history.length <= 1}
                       className={`p-1.5 rounded-md transition-colors ${history.length > 1 ? 'text-rose-600 hover:bg-rose-100' : 'text-rose-200 cursor-not-allowed'}`}
-                      title="������һ��"
+                      title="撤销上一步"
                     ><Undo className="w-4 h-4" /></button>
                     <div className="w-px h-4 bg-rose-200 mx-1"></div>
                     
-                    {/* �Ŵ���С���� */}
+                    {/* 放大缩小工具 */}
                     <button
                       onClick={handleZoomOut}
                       className="p-1.5 rounded-md transition-colors text-rose-400 hover:text-rose-600 hover:bg-rose-100"
-                      title="��Сͼֽ"
+                      title="缩小图纸"
                     ><ZoomOut className="w-4 h-4" /></button>
                     
-                    {/* ����м�İٷֱȻָ���������Ӧ */}
+                    {/* 点击中间的百分比恢复满屏自适应 */}
                     <button
                       onClick={() => setZoomValue('fit')}
                       className="text-[11px] font-medium text-rose-500 w-10 text-center select-none hover:bg-rose-100 py-1 rounded transition-colors"
-                      title="����ָ�����Ӧ�Ű�"
+                      title="点击恢复自适应排版"
                     >
-                      {zoomValue === 'fit' ? '�ʺ�' : `${Math.round(zoomValue * 100)}%`}
+                      {zoomValue === 'fit' ? '适合' : `${Math.round(zoomValue * 100)}%`}
                     </button>
 
                     <button
                       onClick={handleZoomIn}
                       className="p-1.5 rounded-md transition-colors text-rose-400 hover:text-rose-600 hover:bg-rose-100"
-                      title="�Ŵ�ͼֽ"
+                      title="放大图纸"
                     ><ZoomIn className="w-4 h-4" /></button>
                     <div className="w-px h-4 bg-rose-200 mx-1"></div>
 
                     <button
                       onClick={() => setIsFullscreen(!isFullscreen)}
                       className="p-1.5 rounded-md transition-colors text-rose-400 hover:text-rose-600 hover:bg-rose-100"
-                      title={isFullscreen ? "�˳�ȫ�� (Esc)" : "ȫ���༭"}
+                      title={isFullscreen ? "退出全屏 (Esc)" : "全屏编辑"}
                     >
                       {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
                     </button>
@@ -1437,12 +1433,12 @@ export default function App() {
                 )}
               </div>
               
-              {/* ȫ���ع��������������������� 'fit' �ͷŴ���������л����ַ����Ա�֤������Խ�� */}
+              {/* 全新重构的智能缩放容器：根据 'fit' 和放大比例智能切换布局方案以保证填满不越界 */}
               <div className={`flex-1 relative min-h-0 bg-rose-50/30 border-2 border-dashed border-rose-100 rounded-xl ${zoomValue === 'fit' ? 'overflow-hidden flex items-center justify-center p-4' : 'overflow-auto'}`}>
                 {!imageSrc ? (
                   <div className="text-center text-rose-300 w-full flex flex-col items-center justify-center h-full">
                     <Heart className="w-16 h-16 mb-3 opacity-50" />
-                    <p>�ϴ���Ƭ�������������ǵ�ר��ͼֽ</p>
+                    <p>上传照片，生成属于你们的专属图纸</p>
                   </div>
                 ) : (
                   <div className={zoomValue === 'fit' ? 'flex items-center justify-center max-w-full max-h-full' : 'min-w-max min-h-full flex items-center justify-center p-4'}>
@@ -1455,7 +1451,7 @@ export default function App() {
                           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-rose-500"></div>
                         </div>
                       )}
-                      {/* Canvas���Ʋ㣺��������״̬�����أ���ֹ�л�����ͼֽ��ʧ */}
+                      {/* Canvas绘制层：不论缩放状态都挂载，防止切换导致图纸丢失 */}
                       <canvas 
                         ref={canvasRef} 
                         className="block rounded select-none touch-none" 
@@ -1479,15 +1475,15 @@ export default function App() {
           </div>
         )}
 
-        {/* ħ���滻ģʽ�ĸ������� */}
+        {/* 魔法替换模式的浮动弹窗 */}
         {magicTarget && (
           <div className="fixed inset-0 z-[200] bg-black/50 flex items-center justify-center p-4 backdrop-blur-sm">
             <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl">
                 <h3 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
-                   <Wand2 className="w-5 h-5 mr-2 text-rose-500"/>ħ��ɫ�Ź���
+                   <Wand2 className="w-5 h-5 mr-2 text-rose-500"/>魔法色号管理
                 </h3>
                 <div className="flex items-center gap-4 mb-6 bg-rose-50 p-3 rounded-lg border border-rose-100">
-                   <div className="text-sm text-gray-600 font-medium">��ѡ�е�Ŀ����ɫ:</div>
+                   <div className="text-sm text-gray-600 font-medium">你选中的目标颜色:</div>
                    <div className="flex items-center gap-2">
                       <span className="w-6 h-6 rounded shadow-sm border border-gray-200" style={{backgroundColor: `rgb(${magicTarget.rgb.join(',')})`}}></span>
                       <span className="font-bold text-rose-700">#{magicTarget.id}</span>
@@ -1499,11 +1495,11 @@ export default function App() {
                      onClick={() => executeMagicReplace(null)} 
                      className="w-full py-2.5 bg-red-50 text-red-600 rounded-xl border border-red-100 hover:bg-red-100 font-medium flex items-center justify-center transition-colors"
                    >
-                       <Eraser className="w-4 h-4 mr-2"/> һ����������ɫ����������
+                       <Eraser className="w-4 h-4 mr-2"/> 一键擦除该颜色的所有像素
                    </button>
                 </div>
 
-                <div className="text-sm font-bold text-gray-700 mb-3 pt-4 border-t border-gray-100">�����滻Ϊ����ɫ�ţ�</div>
+                <div className="text-sm font-bold text-gray-700 mb-3 pt-4 border-t border-gray-100">或者替换为其他色号：</div>
                 <div className="grid grid-cols-6 gap-2 max-h-52 overflow-y-auto p-1 scrollbar-thin scrollbar-thumb-rose-200">
                    {MARD_PALETTE.map(c => (
                        <button
@@ -1521,59 +1517,59 @@ export default function App() {
                   onClick={() => setMagicTarget(null)} 
                   className="mt-6 w-full py-2.5 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 font-bold transition-colors"
                 >
-                  ȡ������
+                  取消操作
                 </button>
             </div>
           </div>
         )}
 
-        {/* ================= ģ��������ǵ��ռ� ================= */}
+        {/* ================= 模块二：我们的日记 ================= */}
         {activeTab === 'journal' && (
           <div className="space-y-8 animate-in fade-in duration-300">
             
-            {/* �����ռǲݸ��� */}
+            {/* 新增日记草稿区 */}
             {draftPattern && (
               <div className="bg-white p-6 rounded-2xl shadow-md border border-rose-200 relative overflow-hidden">
                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-pink-400 to-rose-500"></div>
                 <h2 className="text-xl font-bold text-rose-900 mb-6 flex items-center">
                   <Camera className="w-6 h-6 mr-2 text-rose-500" />
-                  ��¼����ɵ�ƴ��
+                  记录新完成的拼豆
                 </h2>
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  {/* ��ͼֽ���� */}
+                  {/* 左：图纸对照 */}
                   <div className="space-y-2">
-                    <label className="text-sm font-medium text-rose-700">���ͼֽ</label>
+                    <label className="text-sm font-medium text-rose-700">设计图纸</label>
                     <div className="bg-rose-50 p-2 rounded-xl border border-rose-100 flex items-center justify-center h-64 overflow-hidden">
-                      <img src={draftPattern} alt="ͼֽ�ݸ�" className="max-h-full object-contain drop-shadow-sm rounded" />
+                      <img src={draftPattern} alt="图纸草稿" className="max-h-full object-contain drop-shadow-sm rounded" />
                     </div>
                   </div>
 
-                  {/* �ң��ϴ�ʵ������� */}
+                  {/* 右：上传实物与感受 */}
                   <div className="space-y-4">
                     <div>
                       <label className="text-sm font-medium text-rose-700 flex justify-between">
-                        <span>�ϴ�ʵ���Ʒ��</span>
+                        <span>上传实物成品照</span>
                         {formFinishedImg && (
-                           <button onClick={() => setFormFinishedImg(null)} className="text-xs text-rose-400 hover:text-rose-600">�����ϴ�</button>
+                           <button onClick={() => setFormFinishedImg(null)} className="text-xs text-rose-400 hover:text-rose-600">重新上传</button>
                         )}
                       </label>
                       {!formFinishedImg ? (
                         <label className="mt-2 flex flex-col items-center justify-center w-full h-40 border-2 border-dashed border-rose-200 bg-rose-50/50 rounded-xl cursor-pointer hover:bg-rose-100/50 transition-colors">
                           <Camera className="w-8 h-8 text-rose-400 mb-2" />
-                          <p className="text-sm text-rose-600/70">���������ϴ���Ʒ</p>
+                          <p className="text-sm text-rose-600/70">点击拍摄或上传成品</p>
                           <input type="file" className="hidden" accept="image/*" onChange={handleFinishedImageUpload} />
                         </label>
                       ) : (
                         <div className="mt-2 h-40 rounded-xl overflow-hidden border border-rose-200 relative group">
-                          <img src={formFinishedImg} alt="��Ʒ" className="w-full h-full object-cover" />
+                          <img src={formFinishedImg} alt="成品" className="w-full h-full object-cover" />
                         </div>
                       )}
                     </div>
 
                     <div className="flex gap-4">
                       <div className="flex-1">
-                        <label className="text-sm font-medium text-rose-700 mb-1 block">�������</label>
+                        <label className="text-sm font-medium text-rose-700 mb-1 block">完成日期</label>
                         <input 
                           type="date" 
                           value={formDate}
@@ -1584,13 +1580,13 @@ export default function App() {
                     </div>
                   </div>
                   
-                  {/* �£������ı��� */}
+                  {/* 下：感受文本框 */}
                   <div className="md:col-span-2">
-                    <label className="text-sm font-medium text-rose-700 mb-1 block">һ��ƴ���ĸ��� / ����¼</label>
+                    <label className="text-sm font-medium text-rose-700 mb-1 block">一起拼豆的感受 / 备忘录</label>
                     <textarea 
                       value={formNotes}
                       onChange={(e) => setFormNotes(e.target.value)}
-                      placeholder="���磺��������3��Сʱ���ֶ����ˣ����ǳ�Ʒ�ÿɰ�����TA�����..."
+                      placeholder="比如：今天用了3个小时，手都酸了，但是成品好可爱！给TA点个赞..."
                       className="w-full border border-rose-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-rose-400 focus:ring-1 focus:ring-rose-400 min-h-[100px] resize-y"
                     />
                   </div>
@@ -1601,7 +1597,7 @@ export default function App() {
                     onClick={() => setDraftPattern(null)}
                     className="px-6 py-2.5 rounded-xl border border-rose-200 text-rose-600 font-medium hover:bg-rose-50 transition-colors"
                   >
-                    ȡ��
+                    取消
                   </button>
                   <button 
                     onClick={submitJournalEntry}
@@ -1609,24 +1605,24 @@ export default function App() {
                     className="px-8 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 text-white font-medium hover:from-rose-600 hover:to-pink-600 shadow-md shadow-rose-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
                   >
                     <Heart className="w-4 h-4 mr-2" />
-                    ���湲ͬ����
+                    保存共同记忆
                   </button>
                 </div>
               </div>
             )}
 
-            {/* �ռ��б�չʾ�� */}
+            {/* 日记列表展示区 */}
             <div className="space-y-6">
               <h3 className="text-xl font-bold text-rose-900 flex items-center">
                 <Calendar className="w-6 h-6 mr-2 text-rose-500" />
-                ���䳤��
+                记忆长廊
               </h3>
               
               {journalEntries.length === 0 ? (
                 <div className="bg-white rounded-2xl p-12 text-center border border-rose-100 shadow-sm">
                   <BookHeart className="w-16 h-16 mx-auto text-rose-200 mb-4" />
-                  <p className="text-rose-800 font-medium text-lg">��û�м�¼����ƷŶ</p>
-                  <p className="text-rose-500 mt-2">��ȥ����ͼֽ����ʼ���ǵĵ�һ��ƴ����ս�ɣ�</p>
+                  <p className="text-rose-800 font-medium text-lg">还没有记录过作品哦</p>
+                  <p className="text-rose-500 mt-2">快去生成图纸，开始你们的第一个拼豆挑战吧！</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1635,21 +1631,21 @@ export default function App() {
                       <button 
                         onClick={() => deleteEntry(entry.id)}
                         className="absolute top-3 right-3 bg-white/80 p-1.5 rounded-full text-rose-300 hover:text-red-500 hover:bg-white backdrop-blur-sm transition-all opacity-0 group-hover:opacity-100 z-10"
-                        title="ɾ����¼"
+                        title="删除记录"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                       
                       <div className="flex h-48 border-b border-rose-50">
-                        {/* ��ͼֽ */}
+                        {/* 左：图纸 */}
                         <div className="w-1/2 bg-gray-50 flex flex-col items-center justify-center p-2 relative">
-                          <span className="absolute top-2 left-2 bg-rose-100/80 text-rose-700 text-[10px] font-bold px-2 py-1 rounded backdrop-blur-sm z-10">���ͼ</span>
-                          <img src={entry.patternImage} alt="ͼֽ" className="max-w-full max-h-full object-contain mix-blend-multiply" />
+                          <span className="absolute top-2 left-2 bg-rose-100/80 text-rose-700 text-[10px] font-bold px-2 py-1 rounded backdrop-blur-sm z-10">设计图</span>
+                          <img src={entry.patternImage} alt="图纸" className="max-w-full max-h-full object-contain mix-blend-multiply" />
                         </div>
-                        {/* �ң�ʵ�� */}
+                        {/* 右：实物 */}
                         <div className="w-1/2 bg-rose-50 relative">
-                          <span className="absolute top-2 left-2 bg-pink-500/80 text-white text-[10px] font-bold px-2 py-1 rounded backdrop-blur-sm z-10">��Ʒ��</span>
-                          <img src={entry.finishedImage} alt="��Ʒ" className="w-full h-full object-cover" />
+                          <span className="absolute top-2 left-2 bg-pink-500/80 text-white text-[10px] font-bold px-2 py-1 rounded backdrop-blur-sm z-10">成品照</span>
+                          <img src={entry.finishedImage} alt="成品" className="w-full h-full object-cover" />
                         </div>
                       </div>
                       
@@ -1659,7 +1655,7 @@ export default function App() {
                           {entry.date}
                         </div>
                         <p className="text-gray-700 text-sm whitespace-pre-wrap leading-relaxed">
-                          {entry.notes || <span className="text-gray-400 italic">û��������������~</span>}
+                          {entry.notes || <span className="text-gray-400 italic">没有留下文字描述~</span>}
                         </p>
                       </div>
                     </div>
@@ -1671,7 +1667,7 @@ export default function App() {
           </div>
         )}
 
-        {/* �ü����� */}
+        {/* 裁剪弹窗 */}
         {isCropping && rawImageSrc && (
           <ImageCropper
             src={rawImageSrc}
