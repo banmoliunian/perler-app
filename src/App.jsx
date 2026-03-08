@@ -1,7 +1,33 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Upload, Download, Settings, Image as ImageIcon, Grid3X3, Palette, Wand2, Heart, BookHeart, Camera, Calendar, Trash2, Crop, Eraser, Undo, MousePointer2, Maximize, Minimize, ZoomIn, ZoomOut } from 'lucide-react';
+import { Upload, Download, Settings, Image as ImageIcon, Grid3X3, Palette, Wand2, Heart, BookHeart, Camera, Calendar, Trash2, Crop, Eraser, Undo, MousePointer2, Maximize, Minimize, ZoomIn, ZoomOut, AlertCircle, LogOut, KeyRound } from 'lucide-react';
+import { initializeApp } from 'firebase/app';
+import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
+import { getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc } from 'firebase/firestore';
 
-// å®Œæ•´çš„ Mard æ‹¼è±†è‰²å¡ (æƒ…ä¾£ä¸“å±è‰²å¡åº“)
+// --- Äã×¨ÊôµÄ Firebase ÕæÊµÅäÖÃ ---
+const firebaseConfig = {
+  apiKey: "AIzaSyAlV3mEsqGsaDVHShRlrIx3U2UWNYJr6gI",
+  authDomain: "perler-app.firebaseapp.com",
+  projectId: "perler-app",
+  storageBucket: "perler-app.firebasestorage.app",
+  messagingSenderId: "489573026548",
+  appId: "1:489573026548:web:47d810980bc7f9d9c82ca1"
+};
+
+let app, auth, db;
+try {
+  // ÕıÈ·ÇÒÎ¨Ò»µÄ³õÊ¼»¯·½Ê½
+  app = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  db = getFirestore(app);
+} catch (e) {
+  console.warn('Firebase ³õÊ¼»¯Ê§°Ü£¬Çë¼ì²éÍøÂç»òÅäÖÃ', e);
+}
+
+// ÏîÄ¿¹Ì¶¨ID
+const appId = 'perler-couples-app';
+
+// ÍêÕûµÄ Mard Æ´¶¹É«¿¨ (ÇéÂÂ×¨ÊôÉ«¿¨¿â)
 const MARD_PALETTE = [
   { id: 'A1', name: 'A1', rgb: [250, 245, 205] },
   { id: 'A2', name: 'A2', rgb: [252, 254, 214] },
@@ -226,7 +252,7 @@ const MARD_PALETTE = [
   { id: 'M15', name: 'M15', rgb: [116, 125, 122] }
 ];
 
-// å†…ç½®è½»é‡çº§ä¸»é¢˜è‰²æå–ç®—æ³•
+// ÄÚÖÃÇáÁ¿¼¶Ö÷ÌâÉ«ÌáÈ¡Ëã·¨
 const getDominantColors = (img, maxColors) => {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
@@ -275,7 +301,7 @@ const getDominantColors = (img, maxColors) => {
     .slice(0, maxColors);
 };
 
-// æ–°å¢ï¼šå†…ç½®çš„å›¾ç‰‡å¯è§†åŒ–è£å‰ªç»„ä»¶
+// ÄÚÖÃµÄÍ¼Æ¬¿ÉÊÓ»¯²Ã¼ô×é¼ş
 const ImageCropper = ({ src, onCrop, onCancel }) => {
   const [crop, setCrop] = useState({ x: 0, y: 0, width: 100, height: 100 });
   const containerRef = useRef(null);
@@ -321,7 +347,6 @@ const ImageCropper = ({ src, onCrop, onCancel }) => {
     if (!isDrawing) return;
     try { e.target.releasePointerCapture(e.pointerId); } catch(err){}
     setIsDrawing(false);
-    // å¦‚æœç‚¹å‡»åæ²¡æœ‰æ‹–æ‹½ï¼ˆèŒƒå›´å¤ªå°ï¼‰ï¼Œåˆ™é»˜è®¤æ¢å¤å…¨å›¾
     if (crop.width < 2 || crop.height < 2) {
       setCrop({ x: 0, y: 0, width: 100, height: 100 });
     }
@@ -354,10 +379,10 @@ const ImageCropper = ({ src, onCrop, onCancel }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[200] bg-black/90 flex flex-col items-center justify-center p-4 backdrop-blur-sm">
       <div className="text-white mb-6 text-center">
-        <h3 className="text-2xl font-bold mb-2 flex items-center justify-center"><Crop className="w-6 h-6 mr-2"/> è£å‰ªä¸éœ€è¦çš„è¾¹ç¼˜</h3>
-        <p className="text-sm text-gray-300">è¯·åœ¨ä¸‹æ–¹å›¾ç‰‡ä¸Šç›´æ¥<span className="text-rose-400 font-bold">æŒ‰ä½å¹¶æ‹–æ‹½</span>å‡ºä¸€ä¸ªæƒ³è¦ä¿ç•™çš„æ¡†ã€‚<br/>ï¼ˆå¦‚ä¸éœ€è¦è£å‰ªï¼Œç›´æ¥ç‚¹å‡»ç¡®è®¤å³å¯ï¼‰</p>
+        <h3 className="text-2xl font-bold mb-2 flex items-center justify-center"><Crop className="w-6 h-6 mr-2"/> ²Ã¼ô²»ĞèÒªµÄ±ßÔµ</h3>
+        <p className="text-sm text-gray-300">ÇëÔÚÏÂ·½Í¼Æ¬ÉÏÖ±½Ó<span className="text-rose-400 font-bold">°´×¡²¢ÍÏ×§</span>³öÒ»¸öÏëÒª±£ÁôµÄ¿ò¡£<br/>£¨Èç²»ĞèÒª²Ã¼ô£¬Ö±½Óµã»÷È·ÈÏ¼´¿É£©</p>
       </div>
 
       <div
@@ -368,14 +393,10 @@ const ImageCropper = ({ src, onCrop, onCancel }) => {
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
       >
-        {/* åº•å±‚æš—åŒ–å›¾ç‰‡ */}
         <img ref={imgRef} src={src} className="block w-auto h-auto max-w-[90vw] max-h-[60vh] opacity-30 pointer-events-none" draggable={false} />
-        
-        {/* é«˜äº®è£å‰ªåŒº */}
         <img src={src} className="absolute inset-0 block w-auto h-auto max-w-[90vw] max-h-[60vh] pointer-events-none" draggable={false}
              style={{ clipPath: `polygon(${crop.x}% ${crop.y}%, ${crop.x + crop.width}% ${crop.y}%, ${crop.x + crop.width}% ${crop.y + crop.height}%, ${crop.x}% ${crop.y + crop.height}%)` }} />
         
-        {/* è£å‰ªæ¡†æ ·å¼ */}
         <div className="absolute border-[3px] border-white pointer-events-none shadow-[0_0_0_1px_rgba(244,63,94,0.5)] flex items-center justify-center"
              style={{ left: `${crop.x}%`, top: `${crop.y}%`, width: `${crop.width}%`, height: `${crop.height}%` }}>
            <div className="absolute top-0 left-0 w-3 h-3 bg-rose-500 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white" />
@@ -389,87 +410,153 @@ const ImageCropper = ({ src, onCrop, onCancel }) => {
       </div>
 
       <div className="mt-8 flex gap-4">
-        <button onClick={onCancel} className="px-6 py-2.5 rounded-xl bg-gray-800 text-gray-300 hover:bg-gray-700 font-medium transition-colors">å–æ¶ˆ</button>
-        <button onClick={handleConfirm} className="px-8 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 text-white hover:from-rose-600 hover:to-pink-600 font-bold shadow-lg shadow-rose-500/30 transition-all">ç¡®è®¤ä½¿ç”¨</button>
+        <button onClick={onCancel} className="px-6 py-2.5 rounded-xl bg-gray-800 text-gray-300 hover:bg-gray-700 font-medium transition-colors">È¡Ïû</button>
+        <button onClick={handleConfirm} className="px-8 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 text-white hover:from-rose-600 hover:to-pink-600 font-bold shadow-lg shadow-rose-500/30 transition-all">È·ÈÏÊ¹ÓÃ</button>
       </div>
     </div>
   );
 };
 
 export default function App() {
-  // å…¨å±€çŠ¶æ€
-  const [activeTab, setActiveTab] = useState('generator'); // 'generator' | 'journal'
+  // È«¾Ö¼°¼øÈ¨×´Ì¬
+  const [roomKey, setRoomKey] = useState(() => localStorage.getItem('perler-room-key'));
+  const [accountName, setAccountName] = useState(() => localStorage.getItem('perler-account-name'));
+  const [firebaseUser, setFirebaseUser] = useState(null);
   
-  // ç”Ÿæˆå™¨çŠ¶æ€
-  const [rawImageSrc, setRawImageSrc] = useState(null); // å­˜å‚¨æœªè£å‰ªçš„åŸå›¾
-  const [isCropping, setIsCropping] = useState(false);  // æ§åˆ¶è£å‰ªå¼¹çª—
-  const [imageSrc, setImageSrc] = useState(null);       // å®é™…ç”¨äºç”Ÿæˆçš„(å·²è£å‰ª)å›¾ç‰‡
+  const [activeTab, setActiveTab] = useState('generator');
+  const [toastMsg, setToastMsg] = useState(null); 
+  
+  // Éú³ÉÆ÷×´Ì¬
+  const [rawImageSrc, setRawImageSrc] = useState(null);
+  const [isCropping, setIsCropping] = useState(false);  
+  const [imageSrc, setImageSrc] = useState(null);       
   const [beadWidth, setBeadWidth] = useState(40); 
   const [showGrid, setShowGrid] = useState(true);
+  const [showBeadId, setShowBeadId] = useState(true);   
   const [useColorThief, setUseColorThief] = useState(true); 
   const [maxColors, setMaxColors] = useState(20); 
-  const [autoRemoveBg, setAutoRemoveBg] = useState(true); // æ–°å¢ï¼šè‡ªåŠ¨å»èƒŒå¼€å…³
+  const [autoRemoveBg, setAutoRemoveBg] = useState(true); 
   const [isProcessing, setIsProcessing] = useState(false);
   const [beadStats, setBeadStats] = useState({ width: 0, height: 0, total: 0 });
   const [colorStats, setColorStats] = useState([]); 
 
-  // --- æ–°å¢ï¼šç”»å¸ƒäº¤äº’ä¸å†å²è®°å½•çŠ¶æ€ ---
+  // »­²¼½»»¥×´Ì¬
   const [patternGrid, setPatternGrid] = useState(null);
   const [history, setHistory] = useState([]);
-  const [editTool, setEditTool] = useState(null); // null (æ‹–æ‹½é¢„è§ˆ), 'eraser' (æ“¦é™¤ç¬”), 'magic' (é­”æ³•ç¬”)
-  const [magicTarget, setMagicTarget] = useState(null); // å­˜å‚¨é­”æ³•ç¬”ç‚¹å‡»çš„è‰²å—ä¿¡æ¯
-  const [isFullscreen, setIsFullscreen] = useState(false); // å…¨å±ç¼–è¾‘çŠ¶æ€
-  const [zoom, setZoom] = useState(1); // æ–°å¢ï¼šç”»å¸ƒç¼©æ”¾æ¯”ä¾‹ (1 ä»£è¡¨ 100% é€‚åº”å±å¹•)
+  const [editTool, setEditTool] = useState(null); 
+  const [magicTarget, setMagicTarget] = useState(null); 
+  const [isFullscreen, setIsFullscreen] = useState(false); 
+  
+  const [zoomValue, setZoomValue] = useState('fit'); 
+  const [canvasPhysicalSize, setCanvasPhysicalSize] = useState({ w: 0, h: 0 });
+
   const isDrawingRef = useRef(false);
   const currentActionGridRef = useRef(null);
   
   const canvasRef = useRef(null);
   const originalImageRef = useRef(null);
 
-  // ç›‘å¬ Esc é”®é€€å‡ºå…¨å±
+  // ÈÕ¼Ç×´Ì¬
+  const [journalEntries, setJournalEntries] = useState(() => {
+    try {
+      const saved = localStorage.getItem('perler-couples-journal');
+      return saved ? JSON.parse(saved) : [];
+    } catch (e) {
+      return [];
+    }
+  });
+  const [draftPattern, setDraftPattern] = useState(null);
+  const [formFinishedImg, setFormFinishedImg] = useState(null);
+  const [formDate, setFormDate] = useState(new Date().toISOString().split('T')[0]);
+  const [formNotes, setFormNotes] = useState('');
+
+  const showToast = (msg) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 3000);
+  };
+
+  // --- ³õÊ¼»¯ Firebase Auth ---
+  useEffect(() => {
+    if (!auth) return;
+    const initAuth = async () => {
+      try {
+        // »·¾³ÖĞÈç¹ûÓĞÔ¤Åä token ÔòÓÅÏÈÊ¹ÓÃ
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (e) {
+        console.error("Auth init error", e);
+      }
+    };
+    initAuth();
+    const unsubscribe = onAuthStateChanged(auth, setFirebaseUser);
+    return () => unsubscribe();
+  }, []);
+
+  // --- ÊµÊ±¼àÌıÔÆ¶ËÊı¾İ¿âÍ¬²½ ---
+  useEffect(() => {
+    if (!firebaseUser || !roomKey || !db) return;
+    
+    const q = collection(db, 'artifacts', appId, 'public', 'data', 'perler_journals');
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+        const allDocs = snapshot.docs.map(d => ({id: d.id, ...d.data()}));
+        // ÄÚ´æÖĞ¹ıÂË³öµ±Ç°·¿¼ä(ÇéÂÂ)µÄ×¨Êô¼ÇÂ¼
+        const myDocs = allDocs.filter(d => d.roomKey === roomKey);
+        myDocs.sort((a,b) => b.createdAt - a.createdAt);
+        setJournalEntries(myDocs);
+    }, (error) => {
+        console.error("Firestore sync error", error);
+        showToast("?? Í¬²½ÔÆ¶ËÊı¾İÊ§°Ü");
+    });
+    return () => unsubscribe();
+  }, [firebaseUser, roomKey]);
+
+  // --- ÀëÏß±¾µØ½µ¼¶±£´æ·À¶ª ---
+  useEffect(() => {
+    if (!db) {
+      try {
+        localStorage.setItem('perler-couples-journal', JSON.stringify(journalEntries));
+      } catch (e) {
+        console.error("Storage Error:", e);
+        showToast("?? ±¾µØ´æ´¢¿Õ¼äÒÑÂú£¡ÇëÏÈÉ¾³ı¼¸Ìõ¾ÉµÄÈÕ¼Ç¼ÇÂ¼¡£");
+      }
+    }
+  }, [journalEntries]);
+
+  // ¼àÌı Esc ¼üÍË³öÈ«ÆÁ
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && isFullscreen) {
-        setIsFullscreen(false);
-      }
+      if (e.key === 'Escape' && isFullscreen) setIsFullscreen(false);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isFullscreen]);
 
-  // æ—¥è®°çŠ¶æ€ (å­˜å‚¨åœ¨ LocalStorage ä¸­)
-  const [journalEntries, setJournalEntries] = useState(() => {
-    const saved = localStorage.getItem('perler-couples-journal');
-    return saved ? JSON.parse(saved) : [];
-  });
-  
-  // è‰ç¨¿çŠ¶æ€ï¼ˆç”¨äºä»ç”Ÿæˆå™¨å¸¦åˆ°æ—¥è®°ï¼‰
-  const [draftPattern, setDraftPattern] = useState(null);
-  
-  // æ—¥è®°è¡¨å•çŠ¶æ€
-  const [formFinishedImg, setFormFinishedImg] = useState(null);
-  const [formDate, setFormDate] = useState(new Date().toISOString().split('T')[0]);
-  const [formNotes, setFormNotes] = useState('');
+  // --- ÓÃ»§ÈÏÖ¤ÍË³ö ---
+  const handleLogout = () => {
+    localStorage.removeItem('perler-room-key');
+    localStorage.removeItem('perler-account-name');
+    setRoomKey(null);
+    setAccountName(null);
+    setJournalEntries([]); // Çå¿ÕÄÚ´æÊı¾İ£¬·ÀÖ¹´®ºÅ
+    showToast("ÒÑ°²È«ÍË³öÄãÃÇµÄ×¨Êô¿Õ¼ä");
+  };
 
-  // ç›‘å¬æ—¥è®°æ•°æ®å˜åŒ–å¹¶ä¿å­˜
-  useEffect(() => {
-    localStorage.setItem('perler-couples-journal', JSON.stringify(journalEntries));
-  }, [journalEntries]);
-
-  // å¤„ç†åŸå›¾ä¸Šä¼ 
+  // --- Í¼Ö½Éú³É¼°»­²¼Âß¼­±£³Ö²»±ä ---
   const handleImageUpload = (e) => {
     const file = e.target.files[0];
     if (file) {
       const reader = new FileReader();
       reader.onload = (event) => {
         setRawImageSrc(event.target.result);
-        setIsCropping(true); // ä¸Šä¼ åç«‹åˆ»æ‰“å¼€è£å‰ªå¼¹çª—
+        setIsCropping(true);
       };
       reader.readAsDataURL(file);
     }
   };
 
-  // è£å‰ªå®Œæˆå¤„ç†
   const handleCropComplete = (croppedDataUrl) => {
     const img = new Image();
     img.onload = () => {
@@ -480,7 +567,6 @@ export default function App() {
     img.src = croppedDataUrl;
   };
 
-  // å¯»æ‰¾æœ€æ¥è¿‘çš„æ‹¼è±†é¢œè‰²
   const findClosestColor = (r, g, b, currentPalette) => {
     let minDistance = Infinity;
     let closest = currentPalette[0];
@@ -494,7 +580,6 @@ export default function App() {
     return closest; 
   };
 
-  // --- æ­¥éª¤ä¸€ï¼šåªè´Ÿè´£ç”Ÿæˆæ•°æ®çŸ©é˜µ ---
   const generatePattern = () => {
     if (!originalImageRef.current || activeTab !== 'generator') return;
     setIsProcessing(true);
@@ -511,7 +596,6 @@ export default function App() {
     offscreenCtx.imageSmoothingEnabled = false;
     offscreenCtx.drawImage(img, 0, 0, beadWidth, beadHeight);
 
-    // æ™ºèƒ½å»é™¤è¾¹ç¼˜çº¯è‰²èƒŒæ™¯
     if (autoRemoveBg) {
       const imageDataTemp = offscreenCtx.getImageData(0, 0, beadWidth, beadHeight);
       const dataTemp = imageDataTemp.data;
@@ -554,7 +638,7 @@ export default function App() {
         if (uniqueMap.size > 0) activePalette = Array.from(uniqueMap.values());
       }
     } catch (e) {
-      console.warn("ä¸»é¢˜è‰²æå–å¤±è´¥ï¼Œå›é€€åˆ°å…¨å±€è‰²å¡", e);
+      console.warn("Ö÷ÌâÉ«ÌáÈ¡Ê§°Ü£¬»ØÍËµ½È«¾ÖÉ«¿¨", e);
     }
 
     const newGrid = [];
@@ -574,13 +658,12 @@ export default function App() {
     }
 
     setPatternGrid(newGrid);
-    setHistory([newGrid]); // åˆå§‹åŒ–å†å²è®°å½•
-    setEditTool(null); // é‡ç½®å·¥å…·
-    setZoom(1); // æ–°å¢ï¼šæ¯æ¬¡ç”Ÿæˆæ–°å›¾çº¸æ—¶ï¼Œé‡ç½®ç¼©æ”¾æ¯”ä¾‹é€‚åº”å±å¹•
+    setHistory([newGrid]);
+    setEditTool(null); 
+    setZoomValue('fit'); 
     setIsProcessing(false);
   };
 
-  // --- æ­¥éª¤äºŒï¼šç‹¬ç«‹è´Ÿè´£æ ¹æ®çŸ©é˜µç»˜åˆ¶å›¾çº¸ ---
   const drawCanvas = () => {
     if (!patternGrid || !canvasRef.current || activeTab !== 'generator') return;
     const canvas = canvasRef.current;
@@ -590,7 +673,6 @@ export default function App() {
     if(beadHeight === 0) return;
     const beadWidth = patternGrid[0].length;
 
-    // é‡æ–°è®¡ç®—ç»Ÿè®¡ä¿¡æ¯ (å®æ—¶åæ˜ æ©¡çš®æ“¦æŠ é™¤çš„ç»“æœ)
     const colorUsage = {};
     let totalBeads = 0;
     patternGrid.forEach(row => {
@@ -619,10 +701,11 @@ export default function App() {
     const canvasW = Math.max(gridW + axisOffset + 40, 800);
     const legendCols = Math.floor((canvasW - 40) / legendItemW);
     const legendRows = Math.ceil(colorStatsArray.length / legendCols) || 0;
-    const legendH = legendRows * legendItemH + legendPaddingTop + legendPaddingBottom;
+    const canvasH = axisOffset + gridH + legendRows * legendItemH + legendPaddingTop + legendPaddingBottom;
 
     canvas.width = canvasW;
-    canvas.height = axisOffset + gridH + legendH;
+    canvas.height = canvasH;
+    setCanvasPhysicalSize({ w: canvasW, h: canvasH });
 
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -631,7 +714,6 @@ export default function App() {
     ctx.textBaseline = 'middle';
     ctx.font = 'bold 11px Arial';
 
-    // ç»˜åˆ¶æ ¸å¿ƒè‰²å—
     for (let y = 0; y < beadHeight; y++) {
       for (let x = 0; x < beadWidth; x++) {
         const color = patternGrid[y][x];
@@ -640,73 +722,69 @@ export default function App() {
         const py = axisOffset + y * cellSize;
         ctx.fillStyle = `rgb(${color.rgb.join(',')})`;
         ctx.fillRect(px, py, cellSize, cellSize);
-        const luma = 0.299 * color.rgb[0] + 0.587 * color.rgb[1] + 0.114 * color.rgb[2];
-        ctx.fillStyle = luma < 128 ? '#ffffff' : '#000000';
-        ctx.fillText(color.id, px + cellSize / 2, py + cellSize / 2);
+        
+        if (showBeadId) {
+          const luma = 0.299 * color.rgb[0] + 0.587 * color.rgb[1] + 0.114 * color.rgb[2];
+          ctx.fillStyle = luma < 128 ? '#ffffff' : '#000000';
+          ctx.fillText(color.id, px + cellSize / 2, py + cellSize / 2);
+        }
       }
     }
 
     if (showGrid) {
       ctx.font = '10px Arial';
-      
-      // ç»˜åˆ¶å‚ç›´ç½‘æ ¼çº¿å’Œé¡¶éƒ¨åˆ»åº¦
       for (let x = 0; x <= beadWidth; x++) {
         const px = axisOffset + x * cellSize;
         ctx.beginPath();
         ctx.moveTo(px, axisOffset);
         ctx.lineTo(px, axisOffset + gridH);
         
-        // åˆ¤æ–­ç½‘æ ¼çº¿ç±»å‹ï¼šé€¢10å®çº¿ï¼Œé€¢5è™šçº¿ï¼Œå…¶ä½™æ™®é€šç»†çº¿
         if (x % 10 === 0) {
             ctx.setLineDash([]);
-            ctx.strokeStyle = 'rgba(100, 100, 200, 0.8)'; // åŠ æ·±è“ç´«è‰²å®çº¿
+            ctx.strokeStyle = 'rgba(40, 40, 200, 0.9)'; 
             ctx.lineWidth = 1.5;
         } else if (x % 5 === 0) {
-            ctx.setLineDash([4, 4]); // è™šçº¿æ¨¡å¼
-            ctx.strokeStyle = 'rgba(100, 100, 200, 0.5)'; // ä¸­ç­‰æ·±åº¦è“ç´«è‰²
-            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 4]); 
+            ctx.strokeStyle = 'rgba(40, 40, 200, 0.7)'; 
+            ctx.lineWidth = 1.2;
         } else {
             ctx.setLineDash([]);
-            ctx.strokeStyle = 'rgba(0,0,0,0.1)'; // æç»†æµ…è‰²å®çº¿
+            ctx.strokeStyle = 'rgba(0,0,0,0.1)'; 
             ctx.lineWidth = 0.5;
         }
         
         ctx.stroke();
-        ctx.setLineDash([]); // ç”»å®Œç«‹åˆ»é‡ç½®ï¼Œé˜²æ­¢å½±å“å…¶ä»–ç»˜åˆ¶
+        ctx.setLineDash([]); 
         
-        // ç»˜åˆ¶åˆ»åº¦æ•°å­—
         if (x < beadWidth) {
           ctx.fillStyle = '#666666';
           ctx.fillText(x + 1, px + cellSize / 2, axisOffset - 10);
         }
       }
       
-      // ç»˜åˆ¶æ°´å¹³ç½‘æ ¼çº¿å’Œå·¦ä¾§åˆ»åº¦
       for (let y = 0; y <= beadHeight; y++) {
         const py = axisOffset + y * cellSize;
         ctx.beginPath();
         ctx.moveTo(axisOffset, py);
         ctx.lineTo(axisOffset + gridW, py);
         
-        // åˆ¤æ–­ç½‘æ ¼çº¿ç±»å‹ï¼šé€¢10å®çº¿ï¼Œé€¢5è™šçº¿ï¼Œå…¶ä½™æ™®é€šç»†çº¿
         if (y % 10 === 0) {
             ctx.setLineDash([]);
-            ctx.strokeStyle = 'rgba(100, 100, 200, 0.8)'; // åŠ æ·±è“ç´«è‰²å®çº¿
+            ctx.strokeStyle = 'rgba(40, 40, 200, 0.9)'; 
             ctx.lineWidth = 1.5;
         } else if (y % 5 === 0) {
-            ctx.setLineDash([4, 4]); // è™šçº¿æ¨¡å¼
-            ctx.strokeStyle = 'rgba(100, 100, 200, 0.5)'; // ä¸­ç­‰æ·±åº¦è“ç´«è‰²
-            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 4]); 
+            ctx.strokeStyle = 'rgba(40, 40, 200, 0.7)'; 
+            ctx.lineWidth = 1.2;
         } else {
             ctx.setLineDash([]);
-            ctx.strokeStyle = 'rgba(0,0,0,0.1)'; // æç»†æµ…è‰²å®çº¿
+            ctx.strokeStyle = 'rgba(0,0,0,0.1)'; 
             ctx.lineWidth = 0.5;
         }
         
         ctx.stroke();
-        ctx.setLineDash([]); // ç”»å®Œç«‹åˆ»é‡ç½®
+        ctx.setLineDash([]); 
         
-        // ç»˜åˆ¶åˆ»åº¦æ•°å­—
         if (y < beadHeight) {
           ctx.fillStyle = '#666666';
           ctx.fillText(y + 1, axisOffset - 15, py + cellSize / 2);
@@ -714,7 +792,6 @@ export default function App() {
       }
     }
 
-    // ç»˜åˆ¶åº•éƒ¨ææ–™æ¸…å•
     const legendStartY = axisOffset + gridH + legendPaddingTop;
     const legendStartX = 20;
     ctx.beginPath();
@@ -747,7 +824,6 @@ export default function App() {
     });
   };
 
-  // ç›‘å¬é‡ç½®å‚æ•°é‡æ–°ç”Ÿæˆ
   useEffect(() => {
     if (imageSrc && activeTab === 'generator') {
       const timer = setTimeout(() => { generatePattern(); }, 100);
@@ -755,12 +831,30 @@ export default function App() {
     }
   }, [imageSrc, beadWidth, useColorThief, maxColors, autoRemoveBg, activeTab]);
 
-  // ç›‘å¬å›¾çº¸æ•°æ®æˆ–ç½‘æ ¼çº¿å¼€å…³é‡æ–°ç»˜åˆ¶ç”»å¸ƒ
-  useEffect(() => {
-    drawCanvas();
-  }, [patternGrid, showGrid]);
+  useEffect(() => { drawCanvas(); }, [patternGrid, showGrid, showBeadId]);
 
-  // --- æ–°å¢ï¼šç”»å¸ƒäº¤äº’å·¥å…· ---
+  const handleZoomIn = () => {
+    if (zoomValue === 'fit') {
+      if (!canvasRef.current || canvasPhysicalSize.w === 0) return;
+      const renderedWidth = canvasRef.current.clientWidth;
+      const currentScale = renderedWidth / canvasPhysicalSize.w;
+      setZoomValue(currentScale + 0.2);
+    } else {
+      setZoomValue(prev => Math.min(5, prev + 0.2));
+    }
+  };
+
+  const handleZoomOut = () => {
+    if (zoomValue === 'fit') {
+      if (!canvasRef.current || canvasPhysicalSize.w === 0) return;
+      const renderedWidth = canvasRef.current.clientWidth;
+      const currentScale = renderedWidth / canvasPhysicalSize.w;
+      setZoomValue(Math.max(0.1, currentScale - 0.2));
+    } else {
+      setZoomValue(prev => Math.max(0.1, prev - 0.2));
+    }
+  };
+
   const getGridCoordsFromEvent = (e) => {
     const canvas = canvasRef.current;
     const rect = canvas.getBoundingClientRect();
@@ -785,7 +879,7 @@ export default function App() {
     if (gy >= 0 && gy < patternGrid.length && gx >= 0 && gx < patternGrid[0].length) {
        if (editTool === 'eraser') {
           isDrawingRef.current = true;
-          currentActionGridRef.current = patternGrid.map(row => [...row]); // æ·±æ‹·è´ä»¥å¤‡ä¿®æ”¹
+          currentActionGridRef.current = patternGrid.map(row => [...row]); 
           currentActionGridRef.current[gy][gx] = null;
           setPatternGrid([...currentActionGridRef.current]);
        } else if (editTool === 'magic') {
@@ -804,7 +898,7 @@ export default function App() {
     if (gy >= 0 && gy < grid.length && gx >= 0 && gx < grid[0].length) {
        if (grid[gy][gx] !== null) {
           grid[gy][gx] = null;
-          setPatternGrid([...grid]); // å®æ—¶è§¦å‘è§†å›¾æ›´æ–°
+          setPatternGrid([...grid]); 
        }
     }
   };
@@ -813,7 +907,6 @@ export default function App() {
     if (!isDrawingRef.current) return;
     try { e.target.releasePointerCapture(e.pointerId); } catch(err){}
     isDrawingRef.current = false;
-    // å°†ä¸€ç¬”å®Œæ•´çš„ä¿®æ”¹å­˜å…¥å†å²è®°å½•ï¼Œä¿ç•™æœ€è¿‘20æ­¥
     setHistory(prev => [...prev, currentActionGridRef.current].slice(-20)); 
     currentActionGridRef.current = null;
   };
@@ -826,7 +919,6 @@ export default function App() {
     }
   };
 
-  // æ‰§è¡Œé­”æ³•è‰²å·æ›¿æ¢ (ä¼  null åˆ™æ˜¯å…¨éƒ¨æ“¦é™¤)
   const executeMagicReplace = (newColor) => {
     const newGrid = patternGrid.map(row => [...row]);
     for(let y=0; y<newGrid.length; y++) {
@@ -849,107 +941,271 @@ export default function App() {
     link.click();
   };
 
-  // ä¿å­˜å½“å‰å›¾çº¸åˆ°æ—¥è®°è‰ç¨¿
   const handleSaveToJournal = () => {
     if (!canvasRef.current) return;
-    // ä½¿ç”¨è¾ƒä½è´¨é‡çš„ jpeg å‹ç¼©ä»¥é˜² LocalStorage æº¢å‡º
-    const dataUrl = canvasRef.current.toDataURL('image/jpeg', 0.8);
+    const sourceCanvas = canvasRef.current;
+    const maxDim = 800; 
+    let w = sourceCanvas.width;
+    let h = sourceCanvas.height;
+    
+    if (w > maxDim || h > maxDim) {
+       const ratio = Math.min(maxDim / w, maxDim / h);
+       w = w * ratio;
+       h = h * ratio;
+    }
+    
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = w;
+    tempCanvas.height = h;
+    const tCtx = tempCanvas.getContext('2d');
+    tCtx.fillStyle = '#ffffff';
+    tCtx.fillRect(0, 0, w, h);
+    tCtx.drawImage(sourceCanvas, 0, 0, w, h);
+
+    const dataUrl = tempCanvas.toDataURL('image/jpeg', 0.6);
     setDraftPattern(dataUrl);
     setActiveTab('journal');
   };
 
-  // å¤„ç†æˆå“ç…§ç‰‡ä¸Šä¼  (æ—¥è®°åŒº)
   const handleFinishedImageUpload = (e) => {
     const file = e.target.files[0];
     if (file) {
       const reader = new FileReader();
-      reader.onload = (event) => setFormFinishedImg(event.target.result);
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const MAX_SIZE = 800;
+          let width = img.width;
+          let height = img.height;
+          
+          if (width > height && width > MAX_SIZE) {
+            height *= MAX_SIZE / width;
+            width = MAX_SIZE;
+          } else if (height > MAX_SIZE) {
+            width *= MAX_SIZE / height;
+            height = MAX_SIZE;
+          }
+          
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          
+          setFormFinishedImg(canvas.toDataURL('image/jpeg', 0.6));
+        };
+        img.src = event.target.result;
+      };
       reader.readAsDataURL(file);
     }
   };
 
-  // æäº¤æ—¥è®°
-  const submitJournalEntry = () => {
-    if (!draftPattern || !formFinishedImg) return;
+  const submitJournalEntry = async () => {
+    if (!draftPattern || !formFinishedImg || !roomKey) return;
     const newEntry = {
-      id: Date.now().toString(),
+      roomKey,
       patternImage: draftPattern,
       finishedImage: formFinishedImg,
       date: formDate,
-      notes: formNotes
+      notes: formNotes,
+      createdAt: Date.now()
     };
-    setJournalEntries([newEntry, ...journalEntries]);
     
-    // æ¸…ç©ºè¡¨å•
-    setDraftPattern(null);
-    setFormFinishedImg(null);
-    setFormNotes('');
-  };
-
-  // åˆ é™¤æ—¥è®°
-  const deleteEntry = (id) => {
-    if (window.confirm('ç¡®å®šè¦åˆ é™¤è¿™æ¡å…±åŒè®°å¿†å—ï¼Ÿ')) {
-      setJournalEntries(journalEntries.filter(entry => entry.id !== id));
+    if (db) {
+       try {
+           const collectionRef = collection(db, 'artifacts', appId, 'public', 'data', 'perler_journals');
+           await addDoc(collectionRef, newEntry);
+           setDraftPattern(null);
+           setFormFinishedImg(null);
+           setFormNotes('');
+           showToast("? ¼ÇÒä±£´æ³É¹¦£¡(ÒÑÎŞ·ìÍ¬²½ÖÁÔÆ¶Ë)");
+       } catch(e) {
+           console.error("Save error:", e);
+           showToast("?? ÔÆ¶Ë±£´æÊ§°Ü£¬Çë¼ì²éÍøÂçÖØÊÔ");
+       }
+    } else {
+       setJournalEntries([newEntry, ...journalEntries]);
+       setDraftPattern(null);
+       setFormFinishedImg(null);
+       setFormNotes('');
+       showToast("? ±£´æ³É¹¦£¡(µ±Ç°Îª±¾µØÄ£Ê½)");
     }
   };
 
+  const deleteEntry = async (id) => {
+    if (window.confirm('È·¶¨ÒªÉ¾³ıÕâÌõ¹²Í¬¼ÇÒäÂğ£¿')) {
+      if (db) {
+         try {
+             await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'perler_journals', id));
+             showToast("ÒÑ´ÓÔÆ¶ËÉ¾³ı¸Ã¼ÇÂ¼");
+         } catch(e) {
+             console.error("Delete error", e);
+             showToast("?? É¾³ıÊ§°Ü");
+         }
+      } else {
+         setJournalEntries(journalEntries.filter(entry => entry.id !== id));
+         showToast("ÒÑÉ¾³ı±¾µØ¼ÇÂ¼");
+      }
+    }
+  };
 
+  // --- ×¨Êô¼øÈ¨µÇÂ¼Ò³äÖÈ¾ ---
+  if (!roomKey) {
+    const handleAuthSubmit = async (e) => {
+      e.preventDefault();
+      const em = e.target.email.value;
+      const pw = e.target.password.value;
+      if(!em || !pw) return;
+      try {
+        const msgUint8 = new TextEncoder().encode(em.toLowerCase().trim() + ':' + pw);
+        const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        const shortName = em.split('@')[0];
+        
+        localStorage.setItem('perler-room-key', hashHex);
+        localStorage.setItem('perler-account-name', shortName);
+        setRoomKey(hashHex);
+        setAccountName(shortName);
+        
+        if (!db) {
+            showToast("?? µ±Ç°Î´ÅäÖÃÔÆÊı¾İ¿â£¬ÈÕ¼Ç½«½ö±£´æÔÚ±¾»ú¡£");
+        } else {
+            showToast("? »¶Ó­À´µ½ÄãÃÇµÄÆ´¶¹¿Õ¼ä£¡");
+        }
+      } catch(err) {
+        showToast("µÇÂ¼Ğ£Ñé·¢Éú´íÎó");
+      }
+    };
+
+    return (
+      <div className="min-h-screen bg-rose-50 flex items-center justify-center p-4 font-sans relative">
+         {toastMsg && (
+            <div className="fixed top-6 left-1/2 transform -translate-x-1/2 z-[999] bg-rose-500 text-white px-6 py-3 rounded-full shadow-xl font-medium animate-in slide-in-from-top-10 fade-in duration-300 flex items-center">
+              <AlertCircle className="w-5 h-5 mr-2" /><span>{toastMsg}</span>
+            </div>
+         )}
+         <form onSubmit={handleAuthSubmit} className="bg-white p-8 md:p-10 rounded-[2rem] shadow-xl border border-rose-100 max-w-md w-full space-y-8 animate-in zoom-in-95 duration-500">
+            <div className="text-center space-y-3">
+                <div className="bg-gradient-to-br from-rose-400 to-pink-500 w-20 h-20 rounded-3xl mx-auto flex items-center justify-center shadow-lg shadow-rose-200 transform rotate-3">
+                    <Heart className="text-white w-10 h-10 fill-current -rotate-3" />
+                </div>
+                <h1 className="text-2xl md:text-3xl font-extrabold text-rose-950 tracking-tight mt-4">Æ´¶¹¼ÇÒäÍ¼²á</h1>
+                <p className="text-sm text-rose-500/80 font-medium">ÔÆ¶ËÓÀ¾Ã±£´æÄãÃÇµÄÃ¿Ò»´ÎĞÄÑª</p>
+            </div>
+            
+            <div className="bg-rose-50/50 p-4 rounded-2xl text-xs md:text-sm text-rose-800/80 leading-relaxed border border-rose-100">
+                <span className="font-bold text-rose-500">? ÀÁÈËÖ¸ÄÏ£º</span>ÎŞĞè·±Ëö×¢²á¡£µÚÒ»´ÎÊ¹ÓÃÖ±½ÓÌîÈëÏëÒª°ó¶¨µÄÓÊÏäºÍÃÜÂë¼´¿É´´½¨·¿¼ä¡£Ö®ºóÔÚÈÎÒâÊÖ»ú¡¢Æ½°åÊäÈëÍ¬ÑùµÄÕËºÅÃÜÂë£¬ÈÕ¼ÇÊı¾İ¾Í»á<span className="font-bold text-rose-600">Ææ¼£°ãµØÍ¬²½¹ıÀ´£¡</span>
+            </div>
+
+            <div className="space-y-5">
+                <div>
+                   <label className="text-sm font-bold text-rose-900 block mb-2 ml-1">ÇéÂÂÊ¶±ğÓÊÏä</label>
+                   <input name="email" type="email" required placeholder="love@example.com" className="w-full px-5 py-3.5 rounded-2xl border border-rose-100 bg-gray-50/50 focus:bg-white focus:ring-2 focus:ring-rose-400 focus:border-rose-400 focus:outline-none transition-all placeholder:text-gray-300 text-gray-700" />
+                </div>
+                <div>
+                   <label className="text-sm font-bold text-rose-900 block mb-2 ml-1">ÄãÃÇµÄ°µºÅ (ÃÜÂë)</label>
+                   <input name="password" type="password" required placeholder="½¨ÒéÊäÈëÄãÃÇÖªµÀµÄ¼ÍÄîÈÕµÈ" className="w-full px-5 py-3.5 rounded-2xl border border-rose-100 bg-gray-50/50 focus:bg-white focus:ring-2 focus:ring-rose-400 focus:border-rose-400 focus:outline-none transition-all placeholder:text-gray-300 text-gray-700" />
+                </div>
+            </div>
+
+            <button type="submit" className="w-full py-4 bg-gradient-to-r from-rose-500 to-pink-500 text-white rounded-2xl font-bold shadow-lg shadow-rose-500/30 hover:shadow-rose-500/50 hover:-translate-y-0.5 active:translate-y-0 transition-all text-lg">
+                ´ò¿ªÎÒÃÇµÄÈÕ¼Ç±¾
+            </button>
+         </form>
+      </div>
+    );
+  }
+
+
+  // --- Ö÷½çÃæäÖÈ¾ ---
   return (
-    <div className="min-h-screen bg-rose-50 p-4 md:p-6 font-sans text-gray-800">
+    <div className="min-h-screen bg-rose-50 p-4 md:p-6 font-sans text-gray-800 relative">
+      
+      {/* È«¾ÖÏûÏ¢ÌáÊ¾¿ò (Toast) */}
+      {toastMsg && (
+        <div className="fixed top-6 left-1/2 transform -translate-x-1/2 z-[999] bg-rose-500 text-white px-6 py-3 rounded-full shadow-2xl font-medium animate-in slide-in-from-top-10 fade-in duration-300 flex items-center">
+          <AlertCircle className="w-5 h-5 mr-2" />
+          <span>{toastMsg}</span>
+        </div>
+      )}
+
       <div className="max-w-6xl mx-auto space-y-6">
         
-        {/* Header & å¯¼èˆª */}
+        {/* Header & µ¼º½ */}
         <header className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-rose-200 gap-4">
-          <div className="flex items-center space-x-3">
-            <div className="bg-rose-500 p-2 rounded-xl shadow-sm">
-              <Heart className="text-white w-6 h-6 fill-current" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold text-rose-900">æ‹¼è±†è®°å¿†å›¾å†Œ</h1>
-              <p className="text-sm text-rose-600/80">å±äºæˆ‘ä»¬çš„æµªæ¼«æ‹¼è±†æ—¶å…‰</p>
-            </div>
+          <div className="flex items-center justify-between w-full md:w-auto">
+              <div className="flex items-center space-x-3">
+                <div className="bg-rose-500 p-2 rounded-xl shadow-sm">
+                  <Heart className="text-white w-6 h-6 fill-current" />
+                </div>
+                <div>
+                  <h1 className="text-2xl font-bold text-rose-900">Æ´¶¹¼ÇÒäÍ¼²á</h1>
+                  <p className="text-sm text-rose-600/80">ÊôÓÚÎÒÃÇµÄÀËÂşÆ´¶¹Ê±¹â</p>
+                </div>
+              </div>
+              
+              {/* ÒÆ¶¯¶ËÏÔÊ¾µÄ¼«¼òÓÃ»§ĞÅÏ¢ */}
+              <div className="md:hidden flex items-center gap-2">
+                 <button onClick={handleLogout} className="p-2 text-rose-400 hover:text-rose-600 hover:bg-rose-100 rounded-lg transition-colors">
+                     <LogOut className="w-5 h-5" />
+                 </button>
+              </div>
           </div>
           
-          <div className="flex bg-white rounded-lg p-1.5 shadow-sm border border-rose-100">
-            <button
-              onClick={() => setActiveTab('generator')}
-              className={`flex items-center px-4 py-2 rounded-md text-sm font-medium transition-all ${
-                activeTab === 'generator' ? 'bg-rose-100 text-rose-700 shadow-sm' : 'text-gray-500 hover:text-rose-600'
-              }`}
-            >
-              <Wand2 className="w-4 h-4 mr-2" />
-              åˆ¶ä½œå›¾çº¸
-            </button>
-            <button
-              onClick={() => setActiveTab('journal')}
-              className={`flex items-center px-4 py-2 rounded-md text-sm font-medium transition-all ${
-                activeTab === 'journal' ? 'bg-rose-100 text-rose-700 shadow-sm' : 'text-gray-500 hover:text-rose-600'
-              }`}
-            >
-              <BookHeart className="w-4 h-4 mr-2" />
-              æˆ‘ä»¬çš„æ—¥è®°
-              {journalEntries.length > 0 && (
-                <span className="ml-2 bg-rose-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">{journalEntries.length}</span>
-              )}
-            </button>
+          <div className="flex flex-col md:flex-row items-center gap-4">
+              <div className="flex bg-white rounded-lg p-1.5 shadow-sm border border-rose-100 w-full md:w-auto">
+                <button
+                  onClick={() => setActiveTab('generator')}
+                  className={`flex-1 md:flex-none flex justify-center items-center px-4 py-2 rounded-md text-sm font-medium transition-all ${
+                    activeTab === 'generator' ? 'bg-rose-100 text-rose-700 shadow-sm' : 'text-gray-500 hover:text-rose-600'
+                  }`}
+                >
+                  <Wand2 className="w-4 h-4 mr-2" />
+                  ÖÆ×÷Í¼Ö½
+                </button>
+                <button
+                  onClick={() => setActiveTab('journal')}
+                  className={`flex-1 md:flex-none flex justify-center items-center px-4 py-2 rounded-md text-sm font-medium transition-all ${
+                    activeTab === 'journal' ? 'bg-rose-100 text-rose-700 shadow-sm' : 'text-gray-500 hover:text-rose-600'
+                  }`}
+                >
+                  <BookHeart className="w-4 h-4 mr-2" />
+                  ÈÕ¼Ç´óÌü
+                  {journalEntries.length > 0 && (
+                    <span className="ml-2 bg-rose-500 text-white text-[10px] px-1.5 py-0.5 rounded-full">{journalEntries.length}</span>
+                  )}
+                </button>
+              </div>
+
+              {/* PC¶ËÏÔÊ¾µÄÕËºÅĞÅÏ¢ */}
+              <div className="hidden md:flex items-center gap-3 pl-2 border-l border-rose-200">
+                <div className="text-xs text-rose-700 font-medium bg-rose-100 px-3 py-1.5 rounded-full flex items-center shadow-inner border border-rose-200/50">
+                   <KeyRound className="w-3.5 h-3.5 mr-1.5 opacity-70" />
+                   ID: {accountName}
+                </div>
+                <button onClick={handleLogout} className="text-gray-400 hover:text-rose-500 transition-colors p-1" title="ÍË³ö¿Õ¼ä">
+                   <LogOut className="w-4 h-4" />
+                </button>
+              </div>
           </div>
         </header>
 
-        {/* ================= æ¨¡å—ä¸€ï¼šå›¾çº¸ç”Ÿæˆå™¨ ================= */}
+        {/* ================= Ä£¿éÒ»£ºÍ¼Ö½Éú³ÉÆ÷ ================= */}
         {activeTab === 'generator' && (
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 animate-in fade-in duration-300">
             
-            {/* å·¦ä¾§æ§åˆ¶é¢æ¿ */}
+            {/* ×ó²à¿ØÖÆÃæ°å */}
             <div className="lg:col-span-1 space-y-6 bg-white p-6 rounded-2xl shadow-sm border border-rose-100 h-fit relative overflow-hidden">
               <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-rose-300 to-pink-400"></div>
               
-              {/* ä¸Šä¼ åŒº */}
+              {/* ÉÏ´«Çø */}
               <div>
-                <label className="block text-sm font-semibold text-rose-900 mb-2">1. é€‰ä¸€å¼ æˆ‘ä»¬çš„ç…§ç‰‡</label>
+                <label className="block text-sm font-semibold text-rose-900 mb-2">1. Ñ¡Ò»ÕÅÎÒÃÇµÄÕÕÆ¬</label>
                 <div className="flex gap-3">
                   <label className="flex-1 flex flex-col items-center justify-center h-28 border-2 border-dashed border-rose-200 bg-rose-50/50 rounded-xl cursor-pointer hover:bg-rose-100/50 transition-colors">
                     <Upload className="w-6 h-6 text-rose-400 mb-2" />
-                    <p className="text-xs text-rose-600/70 font-medium">ç‚¹å‡»ä¸Šä¼ </p>
+                    <p className="text-xs text-rose-600/70 font-medium">µã»÷ÉÏ´«</p>
                     <input type="file" className="hidden" accept="image/*" onChange={handleImageUpload} />
                   </label>
                   {rawImageSrc && (
@@ -958,40 +1214,40 @@ export default function App() {
                       className="flex-1 flex flex-col items-center justify-center h-28 border border-rose-200 bg-white rounded-xl shadow-sm hover:bg-rose-50 transition-colors"
                     >
                       <Crop className="w-6 h-6 text-rose-500 mb-2" />
-                      <p className="text-xs text-rose-600/70 font-medium">é‡æ–°è£å‰ªè¾¹ç¼˜</p>
+                      <p className="text-xs text-rose-600/70 font-medium">ÖØĞÂ²Ã¼ô±ßÔµ</p>
                     </button>
                   )}
                 </div>
               </div>
 
-              {/* è®¾ç½®åŒº */}
+              {/* ÉèÖÃÇø */}
               <div className="space-y-5">
                 <h3 className="text-sm font-semibold text-rose-900 flex items-center">
                   <Settings className="w-4 h-4 mr-2 text-rose-500" />
-                  2. è°ƒæ•´å›¾çº¸ç»†èŠ‚
+                  2. µ÷ÕûÍ¼Ö½Ï¸½Ú
                 </h3>
                 
-                {/* æ‹¼è±†æ•°é‡æ»‘å— */}
+                {/* Æ´¶¹ÊıÁ¿»¬¿é */}
                 <div>
                   <label className="flex justify-between text-sm text-rose-800 mb-1">
-                    <span>æ¨ªå‘æ‹¼è±†æ•°é‡:</span>
-                    <span className="font-bold text-rose-600">{beadWidth} é¢—</span>
+                    <span>ºáÏòÆ´¶¹ÊıÁ¿:</span>
+                    <span className="font-bold text-rose-600">{beadWidth} ¿Å</span>
                   </label>
                   <input 
                     type="range" min="10" max="150" step="1" 
                     value={beadWidth} onChange={(e) => setBeadWidth(parseInt(e.target.value))}
                     className="w-full h-2 bg-rose-100 rounded-lg appearance-none cursor-pointer accent-rose-500"
                   />
-                  <p className="text-xs text-rose-400 mt-1">æ•°å€¼è¶Šå¤§ç»†èŠ‚è¶Šå¥½ï¼Œä½†ä¹Ÿéœ€è¦æ›´å¤šè€å¿ƒå“¦</p>
+                  <p className="text-xs text-rose-400 mt-1">ÊıÖµÔ½´óÏ¸½ÚÔ½ºÃ£¬µ«Ò²ĞèÒª¸ü¶àÄÍĞÄÅ¶</p>
                 </div>
 
-                {/* Color Thief æ™ºèƒ½é™å™ªé¢æ¿ */}
+                {/* Color Thief ÖÇÄÜ½µÔëÃæ°å */}
                 <div className="bg-rose-50 p-3 rounded-xl border border-rose-100 space-y-3">
                   
-                  {/* --- æ–°å¢ï¼šè‡ªåŠ¨å»èƒŒå¼€å…³ UI --- */}
+                  {/* ×Ô¶¯È¥±³¿ª¹Ø UI */}
                   <div className="flex items-center justify-between border-b border-rose-100/60 pb-3">
                     <label className="text-sm font-medium text-rose-800 flex items-center">
-                      <Eraser className="w-4 h-4 mr-1.5 text-rose-500" /> è‡ªåŠ¨å»é™¤çº¯è‰²èƒŒæ™¯
+                      <Eraser className="w-4 h-4 mr-1.5 text-rose-500" /> ×Ô¶¯È¥³ı´¿É«±³¾°
                     </label>
                     <button 
                       onClick={() => setAutoRemoveBg(!autoRemoveBg)}
@@ -1003,7 +1259,7 @@ export default function App() {
 
                   <div className="flex items-center justify-between">
                     <label className="text-sm font-medium text-rose-800 flex items-center">
-                      <Wand2 className="w-4 h-4 mr-1.5 text-rose-500" /> æ™ºèƒ½è‰²å½©å‡€åŒ–
+                      <Wand2 className="w-4 h-4 mr-1.5 text-rose-500" /> ÖÇÄÜÉ«²Ê¾»»¯
                     </label>
                     <button 
                       onClick={() => setUseColorThief(!useColorThief)}
@@ -1015,8 +1271,8 @@ export default function App() {
                   {useColorThief && (
                     <div>
                       <label className="flex justify-between text-xs text-rose-700 mb-1">
-                        <span>æå–ä¸»è‰²æ•°é‡:</span>
-                        <span className="font-semibold">{maxColors} è‰²</span>
+                        <span>ÌáÈ¡Ö÷É«ÊıÁ¿:</span>
+                        <span className="font-semibold">{maxColors} É«</span>
                       </label>
                       <input 
                         type="range" min="5" max="50" step="1" 
@@ -1027,19 +1283,30 @@ export default function App() {
                   )}
                 </div>
 
-                {/* ç½‘æ ¼å¼€å…³ */}
-                <div className="flex items-center justify-between">
-                  <label className="text-sm text-rose-800">æ˜¾ç¤ºè¾…åŠ©ç½‘æ ¼:</label>
-                  <button 
-                    onClick={() => setShowGrid(!showGrid)}
-                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${showGrid ? 'bg-rose-500' : 'bg-gray-300'}`}
-                  >
-                    <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${showGrid ? 'translate-x-6' : 'translate-x-1'}`} />
-                  </button>
+                {/* Íø¸ñÓëÉ«ºÅÏÔÊ¾¿ª¹Ø */}
+                <div className="space-y-3 pt-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-sm text-rose-800">ÏÔÊ¾¸¨ÖúÍø¸ñ:</label>
+                    <button 
+                      onClick={() => setShowGrid(!showGrid)}
+                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${showGrid ? 'bg-rose-500' : 'bg-gray-300'}`}
+                    >
+                      <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${showGrid ? 'translate-x-6' : 'translate-x-1'}`} />
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <label className="text-sm text-rose-800">ÏÔÊ¾Æ´¶¹É«ºÅ:</label>
+                    <button 
+                      onClick={() => setShowBeadId(!showBeadId)}
+                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${showBeadId ? 'bg-rose-500' : 'bg-gray-300'}`}
+                    >
+                      <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${showBeadId ? 'translate-x-6' : 'translate-x-1'}`} />
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              {/* åŠ¨ä½œæŒ‰é’®ç»„ */}
+              {/* ¶¯×÷°´Å¥×é */}
               <div className="pt-4 border-t border-rose-100 space-y-3">
                 <button 
                   onClick={handleSaveToJournal}
@@ -1047,7 +1314,7 @@ export default function App() {
                   className="w-full flex items-center justify-center py-3 px-4 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 text-white font-medium hover:from-rose-600 hover:to-pink-600 shadow-md shadow-rose-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <BookHeart className="w-5 h-5 mr-2" />
-                  å»å†™æ—¥è®° (ä¿å­˜å›¾çº¸)
+                  È¥Ğ´ÈÕ¼Ç (±£´æÍ¼Ö½)
                 </button>
                 <button 
                   onClick={handleExport}
@@ -1055,24 +1322,24 @@ export default function App() {
                   className="w-full flex items-center justify-center py-2 px-4 rounded-xl bg-rose-50 text-rose-600 font-medium border border-rose-200 hover:bg-rose-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Download className="w-4 h-4 mr-2" />
-                  ä»…ä¸‹è½½å›¾çº¸
+                  ½öÏÂÔØÍ¼Ö½
                 </button>
               </div>
 
-              {/* ç»Ÿè®¡ä¿¡æ¯ä¸é¢œè‰²æ¸…å• */}
+              {/* Í³¼ÆĞÅÏ¢ÓëÑÕÉ«Çåµ¥ */}
               {imageSrc && (
                 <div className="bg-rose-50/80 p-4 rounded-xl text-sm border border-rose-100 flex flex-col max-h-[400px]">
                   <div className="pb-3 flex-shrink-0">
                     <strong className="flex items-center text-rose-900 mb-1 text-base">
-                      <Grid3X3 className="w-5 h-5 mr-1.5 text-rose-500"/> é¢„è®¡ç”¨è±†ï¼š{beadStats.total} é¢—
+                      <Grid3X3 className="w-5 h-5 mr-1.5 text-rose-500"/> Ô¤¼ÆÓÃ¶¹£º{beadStats.total} ¿Å
                     </strong>
-                    <span className="text-rose-600/80 text-xs ml-6">å›¾çº¸å°ºå¯¸: å®½ {beadStats.width} Ã— é«˜ {beadStats.height} é¢—</span>
+                    <span className="text-rose-600/80 text-xs ml-6">Í¼Ö½³ß´ç: ¿í {beadStats.width} ¡Á ¸ß {beadStats.height} ¿Å</span>
                   </div>
                   
                   {colorStats.length > 0 && (
                     <div className="pt-3 border-t border-rose-200 flex-1 overflow-hidden flex flex-col">
                       <strong className="flex items-center text-rose-900 mb-2 flex-shrink-0">
-                        <Palette className="w-4 h-4 mr-1.5 text-rose-500"/> ç”¨æ–™æ¸…å• (Mardè‰²å·)
+                        <Palette className="w-4 h-4 mr-1.5 text-rose-500"/> ÓÃÁÏÇåµ¥ (MardÉ«ºÅ)
                       </strong>
                       <div className="overflow-y-auto space-y-1.5 pr-1" style={{ scrollbarWidth: 'thin' }}>
                         {colorStats.map((color) => (
@@ -1094,7 +1361,7 @@ export default function App() {
               )}
             </div>
 
-            {/* å³ä¾§é¢„è§ˆé¢æ¿ (æ–°å¢å…¨å±æ ·å¼æ§åˆ¶) */}
+            {/* ÓÒ²àÔ¤ÀÀÃæ°å */}
             <div className={
               isFullscreen 
                 ? "fixed inset-0 z-[100] bg-white p-4 md:p-8 flex flex-col overflow-hidden animate-in zoom-in-95 duration-200" 
@@ -1102,60 +1369,67 @@ export default function App() {
             }>
               {!isFullscreen && <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-rose-300 to-pink-400"></div>}
               
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center justify-between mb-4 shrink-0">
                 <h2 className="text-lg font-semibold text-rose-900 flex items-center">
                   <ImageIcon className="w-5 h-5 mr-2 text-rose-400" />
-                  å›¾çº¸é¢„è§ˆä¸ç¼–è¾‘
+                  Í¼Ö½Ô¤ÀÀÓë±à¼­
                 </h2>
                 
-                {/* --- æ–°å¢ï¼šç”»å¸ƒç¼–è¾‘å·¥å…·æ  --- */}
+                {/* »­²¼±à¼­¹¤¾ßÀ¸ */}
                 {patternGrid && (
                   <div className="flex items-center bg-rose-50 rounded-lg p-1 border border-rose-100 shadow-sm">
                     <button
                       onClick={() => setEditTool(null)}
                       className={`p-1.5 rounded-md transition-colors ${!editTool ? 'bg-white text-rose-600 shadow-sm border border-rose-200' : 'text-rose-400 hover:text-rose-600'}`}
-                      title="æ‹–æ‹½/é¢„è§ˆ"
+                      title="ÍÏ×§/Ô¤ÀÀ"
                     ><MousePointer2 className="w-4 h-4" /></button>
                     <div className="w-px h-4 bg-rose-200 mx-1"></div>
                     <button
                       onClick={() => setEditTool('eraser')}
                       className={`p-1.5 rounded-md transition-colors ${editTool === 'eraser' ? 'bg-rose-500 text-white shadow-sm' : 'text-rose-400 hover:text-rose-600'}`}
-                      title="æ“¦é™¤ç¬”ï¼šæŒ‰ä½æ“¦é™¤ä¸è¦çš„åƒç´ "
+                      title="²Á³ı±Ê£º°´×¡²Á³ı²»ÒªµÄÏñËØ"
                     ><Eraser className="w-4 h-4" /></button>
                     <button
                       onClick={() => setEditTool('magic')}
                       className={`p-1.5 rounded-md transition-colors ${editTool === 'magic' ? 'bg-rose-500 text-white shadow-sm' : 'text-rose-400 hover:text-rose-600'}`}
-                      title="é­”æ³•ç¬”ï¼šç‚¹å‡»è‰²å—è¿›è¡Œæ•´ä½“ä¿®æ”¹/æ“¦é™¤"
+                      title="Ä§·¨±Ê£ºµã»÷É«¿é½øĞĞÕûÌåĞŞ¸Ä/²Á³ı"
                     ><Wand2 className="w-4 h-4" /></button>
                     <div className="w-px h-4 bg-rose-200 mx-1"></div>
                     <button
                       onClick={handleUndo}
                       disabled={history.length <= 1}
                       className={`p-1.5 rounded-md transition-colors ${history.length > 1 ? 'text-rose-600 hover:bg-rose-100' : 'text-rose-200 cursor-not-allowed'}`}
-                      title="æ’¤é”€ä¸Šä¸€æ­¥"
+                      title="³·ÏúÉÏÒ»²½"
                     ><Undo className="w-4 h-4" /></button>
                     <div className="w-px h-4 bg-rose-200 mx-1"></div>
                     
-                    {/* --- æ–°å¢ï¼šæ”¾å¤§ç¼©å°å·¥å…· --- */}
+                    {/* ·Å´óËõĞ¡¹¤¾ß */}
                     <button
-                      onClick={() => setZoom(prev => Math.max(0.4, prev - 0.2))}
+                      onClick={handleZoomOut}
                       className="p-1.5 rounded-md transition-colors text-rose-400 hover:text-rose-600 hover:bg-rose-100"
-                      title="ç¼©å°å›¾çº¸"
+                      title="ËõĞ¡Í¼Ö½"
                     ><ZoomOut className="w-4 h-4" /></button>
-                    <span className="text-[11px] font-medium text-rose-400 w-9 text-center select-none">
-                      {Math.round(zoom * 100)}%
-                    </span>
+                    
+                    {/* µã»÷ÖĞ¼äµÄ°Ù·Ö±È»Ö¸´ÂúÆÁ×ÔÊÊÓ¦ */}
                     <button
-                      onClick={() => setZoom(prev => Math.min(4, prev + 0.2))}
+                      onClick={() => setZoomValue('fit')}
+                      className="text-[11px] font-medium text-rose-500 w-10 text-center select-none hover:bg-rose-100 py-1 rounded transition-colors"
+                      title="µã»÷»Ö¸´×ÔÊÊÓ¦ÅÅ°æ"
+                    >
+                      {zoomValue === 'fit' ? 'ÊÊºÏ' : `${Math.round(zoomValue * 100)}%`}
+                    </button>
+
+                    <button
+                      onClick={handleZoomIn}
                       className="p-1.5 rounded-md transition-colors text-rose-400 hover:text-rose-600 hover:bg-rose-100"
-                      title="æ”¾å¤§å›¾çº¸"
+                      title="·Å´óÍ¼Ö½"
                     ><ZoomIn className="w-4 h-4" /></button>
                     <div className="w-px h-4 bg-rose-200 mx-1"></div>
 
                     <button
                       onClick={() => setIsFullscreen(!isFullscreen)}
                       className="p-1.5 rounded-md transition-colors text-rose-400 hover:text-rose-600 hover:bg-rose-100"
-                      title={isFullscreen ? "é€€å‡ºå…¨å± (Esc)" : "å…¨å±ç¼–è¾‘"}
+                      title={isFullscreen ? "ÍË³öÈ«ÆÁ (Esc)" : "È«ÆÁ±à¼­"}
                     >
                       {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
                     </button>
@@ -1163,40 +1437,41 @@ export default function App() {
                 )}
               </div>
               
-              {/* --- ä¿®æ”¹ï¼šåŠ¨æ€æ’ç‰ˆåŒ…è£¹å±‚ï¼Œå…¼é¡¾å±…ä¸­ä¸æ»šåŠ¨å±•å¼€ --- */}
-              <div className={`flex-1 bg-rose-50/30 border-2 border-dashed border-rose-100 rounded-xl overflow-auto p-4 ${zoom === 1 ? 'flex items-center justify-center' : ''}`}>
+              {/* È«ĞÂÖØ¹¹µÄÖÇÄÜËõ·ÅÈİÆ÷£º¸ù¾İ 'fit' ºÍ·Å´ó±ÈÀıÖÇÄÜÇĞ»»²¼¾Ö·½°¸ÒÔ±£Ö¤ÌîÂú²»Ô½½ç */}
+              <div className={`flex-1 relative min-h-0 bg-rose-50/30 border-2 border-dashed border-rose-100 rounded-xl ${zoomValue === 'fit' ? 'overflow-hidden flex items-center justify-center p-4' : 'overflow-auto'}`}>
                 {!imageSrc ? (
-                  <div className="text-center text-rose-300 w-full flex flex-col items-center justify-center">
+                  <div className="text-center text-rose-300 w-full flex flex-col items-center justify-center h-full">
                     <Heart className="w-16 h-16 mb-3 opacity-50" />
-                    <p>ä¸Šä¼ ç…§ç‰‡ï¼Œç”Ÿæˆå±äºä½ ä»¬çš„ä¸“å±å›¾çº¸</p>
+                    <p>ÉÏ´«ÕÕÆ¬£¬Éú³ÉÊôÓÚÄãÃÇµÄ×¨ÊôÍ¼Ö½</p>
                   </div>
                 ) : (
-                  <div 
-                    className="relative shadow-md bg-white rounded-lg p-2 transition-all duration-200 ease-out mx-auto"
-                    style={{ 
-                      width: zoom === 1 ? 'fit-content' : `${zoom * 100}%`, 
-                      maxWidth: zoom === 1 ? '100%' : 'none',
-                    }}
-                  >
-                    {isProcessing && (
-                      <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center z-10 rounded-lg">
-                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-rose-500"></div>
-                      </div>
-                    )}
-                    <canvas 
-                      ref={canvasRef} 
-                      className="w-full h-auto block rounded select-none touch-none" 
-                      style={{ 
-                        // å½“ zoom ä¸æ˜¯ 1 æ—¶ï¼Œè§£é™¤é«˜åº¦é™åˆ¶è®©ç”»å¸ƒå……åˆ†å±•å¼€
-                        maxHeight: zoom === 1 ? (isFullscreen ? 'calc(100vh - 120px)' : '65vh') : 'none', 
-                        objectFit: 'contain',
-                        cursor: editTool === 'eraser' ? 'crosshair' : editTool === 'magic' ? 'alias' : 'default'
-                      }}
-                      onPointerDown={handlePointerDown}
-                      onPointerMove={handlePointerMove}
-                      onPointerUp={handlePointerUp}
-                      onPointerCancel={handlePointerUp}
-                    />
+                  <div className={zoomValue === 'fit' ? 'flex items-center justify-center max-w-full max-h-full' : 'min-w-max min-h-full flex items-center justify-center p-4'}>
+                    <div 
+                      className={`relative shadow-md bg-white rounded-lg p-2 flex-shrink-0 transition-all duration-200 ease-out ${zoomValue === 'fit' ? 'inline-flex max-w-full max-h-full' : ''}`}
+                      style={zoomValue !== 'fit' ? { width: `${canvasPhysicalSize.w * zoomValue + 16}px`, height: `${canvasPhysicalSize.h * zoomValue + 16}px` } : {}}
+                    >
+                      {isProcessing && (
+                        <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center z-10 rounded-lg">
+                          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-rose-500"></div>
+                        </div>
+                      )}
+                      {/* Canvas»æÖÆ²ã£º²»ÂÛËõ·Å×´Ì¬¶¼¹ÒÔØ£¬·ÀÖ¹ÇĞ»»µ¼ÖÂÍ¼Ö½¶ªÊ§ */}
+                      <canvas 
+                        ref={canvasRef} 
+                        className="block rounded select-none touch-none" 
+                        style={{ 
+                          cursor: editTool === 'eraser' ? 'crosshair' : editTool === 'magic' ? 'alias' : 'default',
+                          ...(zoomValue === 'fit' 
+                              ? { maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }
+                              : { width: '100%', height: '100%' }
+                          )
+                        }}
+                        onPointerDown={handlePointerDown}
+                        onPointerMove={handlePointerMove}
+                        onPointerUp={handlePointerUp}
+                        onPointerCancel={handlePointerUp}
+                      />
+                    </div>
                   </div>
                 )}
               </div>
@@ -1204,15 +1479,15 @@ export default function App() {
           </div>
         )}
 
-        {/* --- æ–°å¢ï¼šé­”æ³•æ›¿æ¢æ¨¡å¼çš„æµ®åŠ¨å¼¹çª— --- */}
+        {/* Ä§·¨Ìæ»»Ä£Ê½µÄ¸¡¶¯µ¯´° */}
         {magicTarget && (
-          <div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4 backdrop-blur-sm">
+          <div className="fixed inset-0 z-[200] bg-black/50 flex items-center justify-center p-4 backdrop-blur-sm">
             <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl">
                 <h3 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
-                   <Wand2 className="w-5 h-5 mr-2 text-rose-500"/>é­”æ³•è‰²å·ç®¡ç†
+                   <Wand2 className="w-5 h-5 mr-2 text-rose-500"/>Ä§·¨É«ºÅ¹ÜÀí
                 </h3>
                 <div className="flex items-center gap-4 mb-6 bg-rose-50 p-3 rounded-lg border border-rose-100">
-                   <div className="text-sm text-gray-600 font-medium">ä½ é€‰ä¸­çš„ç›®æ ‡é¢œè‰²:</div>
+                   <div className="text-sm text-gray-600 font-medium">ÄãÑ¡ÖĞµÄÄ¿±êÑÕÉ«:</div>
                    <div className="flex items-center gap-2">
                       <span className="w-6 h-6 rounded shadow-sm border border-gray-200" style={{backgroundColor: `rgb(${magicTarget.rgb.join(',')})`}}></span>
                       <span className="font-bold text-rose-700">#{magicTarget.id}</span>
@@ -1224,11 +1499,11 @@ export default function App() {
                      onClick={() => executeMagicReplace(null)} 
                      className="w-full py-2.5 bg-red-50 text-red-600 rounded-xl border border-red-100 hover:bg-red-100 font-medium flex items-center justify-center transition-colors"
                    >
-                       <Eraser className="w-4 h-4 mr-2"/> ä¸€é”®æ“¦é™¤è¯¥é¢œè‰²çš„æ‰€æœ‰åƒç´ 
+                       <Eraser className="w-4 h-4 mr-2"/> Ò»¼ü²Á³ı¸ÃÑÕÉ«µÄËùÓĞÏñËØ
                    </button>
                 </div>
 
-                <div className="text-sm font-bold text-gray-700 mb-3 pt-4 border-t border-gray-100">æˆ–è€…æ›¿æ¢ä¸ºå…¶ä»–è‰²å·ï¼š</div>
+                <div className="text-sm font-bold text-gray-700 mb-3 pt-4 border-t border-gray-100">»òÕßÌæ»»ÎªÆäËûÉ«ºÅ£º</div>
                 <div className="grid grid-cols-6 gap-2 max-h-52 overflow-y-auto p-1 scrollbar-thin scrollbar-thumb-rose-200">
                    {MARD_PALETTE.map(c => (
                        <button
@@ -1246,59 +1521,59 @@ export default function App() {
                   onClick={() => setMagicTarget(null)} 
                   className="mt-6 w-full py-2.5 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 font-bold transition-colors"
                 >
-                  å–æ¶ˆæ“ä½œ
+                  È¡Ïû²Ù×÷
                 </button>
             </div>
           </div>
         )}
 
-        {/* ================= æ¨¡å—äºŒï¼šæˆ‘ä»¬çš„æ—¥è®° ================= */}
+        {/* ================= Ä£¿é¶ş£ºÎÒÃÇµÄÈÕ¼Ç ================= */}
         {activeTab === 'journal' && (
           <div className="space-y-8 animate-in fade-in duration-300">
             
-            {/* æ–°å¢æ—¥è®°è‰ç¨¿åŒº */}
+            {/* ĞÂÔöÈÕ¼Ç²İ¸åÇø */}
             {draftPattern && (
               <div className="bg-white p-6 rounded-2xl shadow-md border border-rose-200 relative overflow-hidden">
                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-pink-400 to-rose-500"></div>
                 <h2 className="text-xl font-bold text-rose-900 mb-6 flex items-center">
                   <Camera className="w-6 h-6 mr-2 text-rose-500" />
-                  è®°å½•æ–°å®Œæˆçš„æ‹¼è±†
+                  ¼ÇÂ¼ĞÂÍê³ÉµÄÆ´¶¹
                 </h2>
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  {/* å·¦ï¼šå›¾çº¸å¯¹ç…§ */}
+                  {/* ×ó£ºÍ¼Ö½¶ÔÕÕ */}
                   <div className="space-y-2">
-                    <label className="text-sm font-medium text-rose-700">è®¾è®¡å›¾çº¸</label>
+                    <label className="text-sm font-medium text-rose-700">Éè¼ÆÍ¼Ö½</label>
                     <div className="bg-rose-50 p-2 rounded-xl border border-rose-100 flex items-center justify-center h-64 overflow-hidden">
-                      <img src={draftPattern} alt="å›¾çº¸è‰ç¨¿" className="max-h-full object-contain drop-shadow-sm rounded" />
+                      <img src={draftPattern} alt="Í¼Ö½²İ¸å" className="max-h-full object-contain drop-shadow-sm rounded" />
                     </div>
                   </div>
 
-                  {/* å³ï¼šä¸Šä¼ å®ç‰©ä¸æ„Ÿå— */}
+                  {/* ÓÒ£ºÉÏ´«ÊµÎïÓë¸ĞÊÜ */}
                   <div className="space-y-4">
                     <div>
                       <label className="text-sm font-medium text-rose-700 flex justify-between">
-                        <span>ä¸Šä¼ å®ç‰©æˆå“ç…§</span>
+                        <span>ÉÏ´«ÊµÎï³ÉÆ·ÕÕ</span>
                         {formFinishedImg && (
-                           <button onClick={() => setFormFinishedImg(null)} className="text-xs text-rose-400 hover:text-rose-600">é‡æ–°ä¸Šä¼ </button>
+                           <button onClick={() => setFormFinishedImg(null)} className="text-xs text-rose-400 hover:text-rose-600">ÖØĞÂÉÏ´«</button>
                         )}
                       </label>
                       {!formFinishedImg ? (
                         <label className="mt-2 flex flex-col items-center justify-center w-full h-40 border-2 border-dashed border-rose-200 bg-rose-50/50 rounded-xl cursor-pointer hover:bg-rose-100/50 transition-colors">
                           <Camera className="w-8 h-8 text-rose-400 mb-2" />
-                          <p className="text-sm text-rose-600/70">ç‚¹å‡»æ‹æ‘„æˆ–ä¸Šä¼ æˆå“</p>
+                          <p className="text-sm text-rose-600/70">µã»÷ÅÄÉã»òÉÏ´«³ÉÆ·</p>
                           <input type="file" className="hidden" accept="image/*" onChange={handleFinishedImageUpload} />
                         </label>
                       ) : (
                         <div className="mt-2 h-40 rounded-xl overflow-hidden border border-rose-200 relative group">
-                          <img src={formFinishedImg} alt="æˆå“" className="w-full h-full object-cover" />
+                          <img src={formFinishedImg} alt="³ÉÆ·" className="w-full h-full object-cover" />
                         </div>
                       )}
                     </div>
 
                     <div className="flex gap-4">
                       <div className="flex-1">
-                        <label className="text-sm font-medium text-rose-700 mb-1 block">å®Œæˆæ—¥æœŸ</label>
+                        <label className="text-sm font-medium text-rose-700 mb-1 block">Íê³ÉÈÕÆÚ</label>
                         <input 
                           type="date" 
                           value={formDate}
@@ -1309,13 +1584,13 @@ export default function App() {
                     </div>
                   </div>
                   
-                  {/* ä¸‹ï¼šæ„Ÿå—æ–‡æœ¬æ¡† */}
+                  {/* ÏÂ£º¸ĞÊÜÎÄ±¾¿ò */}
                   <div className="md:col-span-2">
-                    <label className="text-sm font-medium text-rose-700 mb-1 block">ä¸€èµ·æ‹¼è±†çš„æ„Ÿå— / å¤‡å¿˜å½•</label>
+                    <label className="text-sm font-medium text-rose-700 mb-1 block">Ò»ÆğÆ´¶¹µÄ¸ĞÊÜ / ±¸ÍüÂ¼</label>
                     <textarea 
                       value={formNotes}
                       onChange={(e) => setFormNotes(e.target.value)}
-                      placeholder="æ¯”å¦‚ï¼šä»Šå¤©ç”¨äº†3ä¸ªå°æ—¶ï¼Œæ‰‹éƒ½é…¸äº†ï¼Œä½†æ˜¯æˆå“å¥½å¯çˆ±ï¼ç»™TAç‚¹ä¸ªèµ..."
+                      placeholder="±ÈÈç£º½ñÌìÓÃÁË3¸öĞ¡Ê±£¬ÊÖ¶¼ËáÁË£¬µ«ÊÇ³ÉÆ·ºÃ¿É°®£¡¸øTAµã¸öÔŞ..."
                       className="w-full border border-rose-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-rose-400 focus:ring-1 focus:ring-rose-400 min-h-[100px] resize-y"
                     />
                   </div>
@@ -1326,7 +1601,7 @@ export default function App() {
                     onClick={() => setDraftPattern(null)}
                     className="px-6 py-2.5 rounded-xl border border-rose-200 text-rose-600 font-medium hover:bg-rose-50 transition-colors"
                   >
-                    å–æ¶ˆ
+                    È¡Ïû
                   </button>
                   <button 
                     onClick={submitJournalEntry}
@@ -1334,24 +1609,24 @@ export default function App() {
                     className="px-8 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 text-white font-medium hover:from-rose-600 hover:to-pink-600 shadow-md shadow-rose-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
                   >
                     <Heart className="w-4 h-4 mr-2" />
-                    ä¿å­˜å…±åŒè®°å¿†
+                    ±£´æ¹²Í¬¼ÇÒä
                   </button>
                 </div>
               </div>
             )}
 
-            {/* æ—¥è®°åˆ—è¡¨å±•ç¤ºåŒº */}
+            {/* ÈÕ¼ÇÁĞ±íÕ¹Ê¾Çø */}
             <div className="space-y-6">
               <h3 className="text-xl font-bold text-rose-900 flex items-center">
                 <Calendar className="w-6 h-6 mr-2 text-rose-500" />
-                è®°å¿†é•¿å»Š
+                ¼ÇÒä³¤ÀÈ
               </h3>
               
               {journalEntries.length === 0 ? (
                 <div className="bg-white rounded-2xl p-12 text-center border border-rose-100 shadow-sm">
                   <BookHeart className="w-16 h-16 mx-auto text-rose-200 mb-4" />
-                  <p className="text-rose-800 font-medium text-lg">è¿˜æ²¡æœ‰è®°å½•è¿‡ä½œå“å“¦</p>
-                  <p className="text-rose-500 mt-2">å¿«å»ç”Ÿæˆå›¾çº¸ï¼Œå¼€å§‹ä½ ä»¬çš„ç¬¬ä¸€ä¸ªæ‹¼è±†æŒ‘æˆ˜å§ï¼</p>
+                  <p className="text-rose-800 font-medium text-lg">»¹Ã»ÓĞ¼ÇÂ¼¹ı×÷Æ·Å¶</p>
+                  <p className="text-rose-500 mt-2">¿ìÈ¥Éú³ÉÍ¼Ö½£¬¿ªÊ¼ÄãÃÇµÄµÚÒ»¸öÆ´¶¹ÌôÕ½°É£¡</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1360,21 +1635,21 @@ export default function App() {
                       <button 
                         onClick={() => deleteEntry(entry.id)}
                         className="absolute top-3 right-3 bg-white/80 p-1.5 rounded-full text-rose-300 hover:text-red-500 hover:bg-white backdrop-blur-sm transition-all opacity-0 group-hover:opacity-100 z-10"
-                        title="åˆ é™¤è®°å½•"
+                        title="É¾³ı¼ÇÂ¼"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                       
                       <div className="flex h-48 border-b border-rose-50">
-                        {/* å·¦ï¼šå›¾çº¸ */}
+                        {/* ×ó£ºÍ¼Ö½ */}
                         <div className="w-1/2 bg-gray-50 flex flex-col items-center justify-center p-2 relative">
-                          <span className="absolute top-2 left-2 bg-rose-100/80 text-rose-700 text-[10px] font-bold px-2 py-1 rounded backdrop-blur-sm z-10">è®¾è®¡å›¾</span>
-                          <img src={entry.patternImage} alt="å›¾çº¸" className="max-w-full max-h-full object-contain mix-blend-multiply" />
+                          <span className="absolute top-2 left-2 bg-rose-100/80 text-rose-700 text-[10px] font-bold px-2 py-1 rounded backdrop-blur-sm z-10">Éè¼ÆÍ¼</span>
+                          <img src={entry.patternImage} alt="Í¼Ö½" className="max-w-full max-h-full object-contain mix-blend-multiply" />
                         </div>
-                        {/* å³ï¼šå®ç‰© */}
+                        {/* ÓÒ£ºÊµÎï */}
                         <div className="w-1/2 bg-rose-50 relative">
-                          <span className="absolute top-2 left-2 bg-pink-500/80 text-white text-[10px] font-bold px-2 py-1 rounded backdrop-blur-sm z-10">æˆå“ç…§</span>
-                          <img src={entry.finishedImage} alt="æˆå“" className="w-full h-full object-cover" />
+                          <span className="absolute top-2 left-2 bg-pink-500/80 text-white text-[10px] font-bold px-2 py-1 rounded backdrop-blur-sm z-10">³ÉÆ·ÕÕ</span>
+                          <img src={entry.finishedImage} alt="³ÉÆ·" className="w-full h-full object-cover" />
                         </div>
                       </div>
                       
@@ -1384,7 +1659,7 @@ export default function App() {
                           {entry.date}
                         </div>
                         <p className="text-gray-700 text-sm whitespace-pre-wrap leading-relaxed">
-                          {entry.notes || <span className="text-gray-400 italic">æ²¡æœ‰ç•™ä¸‹æ–‡å­—æè¿°~</span>}
+                          {entry.notes || <span className="text-gray-400 italic">Ã»ÓĞÁôÏÂÎÄ×ÖÃèÊö~</span>}
                         </p>
                       </div>
                     </div>
@@ -1396,7 +1671,7 @@ export default function App() {
           </div>
         )}
 
-        {/* è£å‰ªå¼¹çª— */}
+        {/* ²Ã¼ôµ¯´° */}
         {isCropping && rawImageSrc && (
           <ImageCropper
             src={rawImageSrc}
