@@ -1,11 +1,11 @@
 import React, { useMemo } from 'react';
-// 新增引入了 Minus(直线) 和 Wand2(魔棒描边)
-import { Hand, Pencil, Eraser, PaintBucket, FlipHorizontal, Plus, Palette, Minus, Wand2 } from 'lucide-react';
+// 引入 Focus (复位准星) 图标
+import { Hand, Pencil, Eraser, PaintBucket, FlipHorizontal, Plus, Palette, Minus, Wand2, Focus } from 'lucide-react';
 import { MARD_PALETTE } from '../../constants/colors';
 
 const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActiveColorId, openColorPicker }) => {
-    // 提取新增的 applyStroke
-    const { grid, isSymmetry, setIsSymmetry, applyStroke } = diyHook;
+    // 引入 triggerZoomReset
+    const { grid, isSymmetry, setIsSymmetry, applyStroke, triggerZoomReset } = diyHook;
 
     const usedColorIds = useMemo(() => {
         if (!grid || grid.length === 0) return [];
@@ -37,7 +37,6 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
             <div className="flex flex-row md:flex-col gap-2 p-2 px-3 overflow-x-auto scrollbar-none items-center w-full">
                 <ToolButton id="move" icon={Hand} title="抓手" />
                 <ToolButton id="pen" icon={Pencil} title="画笔" />
-                {/* 新增：直线工具 */}
                 <ToolButton id="line" icon={Minus} title="直线 (拖拽绘制)" />
                 <ToolButton id="fill" icon={PaintBucket} title="油漆桶" />
                 <ToolButton id="eraser" icon={Eraser} title="橡皮擦" />
@@ -45,8 +44,10 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
                 <div className="w-px h-6 md:w-8 md:h-px bg-slate-200 mx-1 md:my-2 shrink-0"></div>
                 
                 <ToolButton isToggle isActiveOverride={isSymmetry} onClickOverride={() => setIsSymmetry(!isSymmetry)} icon={FlipHorizontal} title="水平对称模式" />
-                {/* 新增：一键描边 (触发器) */}
                 <ToolButton isToggle isActiveOverride={false} onClickOverride={() => applyStroke(activeColorObj)} icon={Wand2} title="为画面一键生成包围描边" />
+                
+                {/* === 新增：将复位视角放入工具栏 === */}
+                <ToolButton isToggle isActiveOverride={false} onClickOverride={triggerZoomReset} icon={Focus} title="复位视角并居中" />
             </div>
 
             <div className="w-full h-px bg-slate-100 shrink-0 hidden md:block"></div>

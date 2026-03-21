@@ -21,7 +21,7 @@ const getBresenhamLine = (x0, y0, x1, y1) => {
 };
 
 const DiyCanvas = ({ diyHook, activeTool, activeColorId, showGrid = true, showBeadId = true }) => {
-    const { boardSize, grid, setGrid, pushHistory, fillArea, traceImage, traceOpacity, isSymmetry } = diyHook;
+    const { boardSize, grid, setGrid, pushHistory, fillArea, traceImage, traceOpacity, isSymmetry, zoomResetTrigger } = diyHook;
 
     const canvasRef = useRef(null);
     const scrollRef = useRef(null);
@@ -119,6 +119,12 @@ const DiyCanvas = ({ diyHook, activeTool, activeColorId, showGrid = true, showBe
     }, [grid, boardSize, showGrid, showBeadId, traceImgObj, traceOpacity, isSymmetry]);
 
     useEffect(() => { redrawFullCanvas(); }, [redrawFullCanvas]);
+    // 监听工具栏发来的复位信号
+    useEffect(() => {
+        if (zoomResetTrigger > 0) {
+            setZoomValue('fit');
+        }
+    }, [zoomResetTrigger, setZoomValue]);
 
     const drawCellOnCanvas = (gx, gy, colorObj) => {
         const canvas = canvasRef.current;
@@ -317,14 +323,6 @@ const DiyCanvas = ({ diyHook, activeTool, activeColorId, showGrid = true, showBe
                     />
                 </div>
             </div>
-            
-            <button 
-                onClick={() => setZoomValue('fit')}
-                className="absolute bottom-6 right-6 bg-white/90 text-indigo-600 p-3 rounded-full shadow-lg border border-indigo-100 backdrop-blur hover:bg-indigo-50 hover:scale-105 transition-all z-10 flex items-center justify-center"
-                title="重置视角居中"
-            >
-                <Focus className="w-6 h-6" />
-            </button>
 
             {zoomValue !== 'fit' && (
                 <div className="absolute top-4 right-4 bg-slate-800/80 text-white text-[10px] font-bold px-2 py-1 rounded backdrop-blur-sm pointer-events-none z-10">

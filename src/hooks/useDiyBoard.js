@@ -77,6 +77,9 @@ export const useDiyBoard = () => {
         }
         setGrid(newGrid); pushHistory(newGrid);
     }, [grid, pushHistory]);
+    // === 新增：复位视角触发器 ===
+    const [zoomResetTrigger, setZoomResetTrigger] = useState(0);
+    const triggerZoomReset = useCallback(() => setZoomResetTrigger(prev => prev + 1), []);
 
     // === 新增核心：一键智能描边算法 (8向包围) ===
     const applyStroke = useCallback((targetColorObj) => {
@@ -132,6 +135,7 @@ export const useDiyBoard = () => {
         traceImage, setTraceImage, traceOpacity, setTraceOpacity,
         isSymmetry, setIsSymmetry, 
         applyStroke, // <--- 暴露描边方法
+        zoomResetTrigger, triggerZoomReset, // <--- 暴露复位触发器
         saveDraft, clearDraft
     };
 };
