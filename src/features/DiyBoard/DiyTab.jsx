@@ -163,7 +163,13 @@ const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor }) =>
             <DiyTopBar diyHook={diyHook} onExit={handleExit} showToast={showToast} />
             <div className="flex flex-col-reverse md:flex-row flex-1 overflow-hidden relative">
                 <DiyToolbar diyHook={diyHook} activeTool={activeTool} setActiveTool={setActiveTool} activeColorId={activeColorId} setActiveColorId={setActiveColorId} openColorPicker={openColorPicker} />
-                <DiyCanvas diyHook={diyHook} activeTool={activeTool} activeColorId={activeColorId} />
+                <DiyCanvas 
+                    diyHook={diyHook} 
+                    activeTool={activeTool} 
+                    setActiveTool={setActiveTool} // <--- 新增传入
+                    activeColorId={activeColorId} 
+                    setActiveColorId={setActiveColorId} // <--- 新增传入
+                />
             </div>
             
         </div>

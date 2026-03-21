@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Hand, Pencil, Eraser, PaintBucket, FlipHorizontal, Plus, Palette, Minus, Wand2, Focus } from 'lucide-react';
+import { Hand, Pencil, Eraser, PaintBucket, FlipHorizontal, Plus, Palette, Minus, Wand2, Focus, Pipette } from 'lucide-react';
 import { MARD_PALETTE } from '../../constants/colors';
 
 const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActiveColorId, openColorPicker }) => {
@@ -42,6 +42,7 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
                 {/* 第一组工具：手机端 flex-row，电脑端 grid 2列 */}
                 <div className="flex flex-row md:grid md:grid-cols-2 gap-1.5 md:gap-2 shrink-0 md:w-full">
                     <ToolButton id="move" icon={Hand} title="抓手" label="抓手" />
+                    <ToolButton id="picker" icon={Pipette} title="吸管/取色器" label="吸色" />
                     <ToolButton id="pen" icon={Pencil} title="画笔" label="画笔" />
                     <ToolButton id="line" icon={Minus} title="直线 (拖拽绘制)" label="直线" />
                     <ToolButton id="fill" icon={PaintBucket} title="油漆桶" label="填充" />

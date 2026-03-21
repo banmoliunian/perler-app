@@ -2,9 +2,10 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useCanvasZoom } from '../../hooks/useCanvasZoom';
 import { drawCheckerboard } from '../../utils/canvasUtils';
 import { MARD_PALETTE } from '../../constants/colors';
-import { Focus } from 'lucide-react';
+// === 新增：引入 Lab 色彩空间算法，用于智能匹配色卡 ===
+import { rgbToLab, colorDistanceLab, PALETTE_WITH_LAB } from '../../utils/colorUtils';
 
-// === 核心图形算法：Bresenham 直线算法 ===
+// Bresenham 直线算法
 const getBresenhamLine = (x0, y0, x1, y1) => {
     const points = [];
     let dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
@@ -20,7 +21,8 @@ const getBresenhamLine = (x0, y0, x1, y1) => {
     return points;
 };
 
-const DiyCanvas = ({ diyHook, activeTool, activeColorId, showGrid = true, showBeadId = true }) => {
+// 注意这里接收了 setActiveTool 和 setActiveColorId
+const DiyCanvas = ({ diyHook, activeTool, setActiveTool, activeColorId, setActiveColorId, showGrid = true, showBeadId = true }) => {
     const { boardSize, grid, setGrid, pushHistory, fillArea, traceImage, traceOpacity, isSymmetry, zoomResetTrigger } = diyHook;
 
     const canvasRef = useRef(null);
@@ -28,7 +30,6 @@ const DiyCanvas = ({ diyHook, activeTool, activeColorId, showGrid = true, showBe
     const isDrawingRef = useRef(false);
     const currentActionGridRef = useRef(null);
     
-    // === 直线工具专属 Ref ===
     const startPosRef = useRef(null);
     const previousLinePointsRef = useRef([]);
 
@@ -41,6 +42,10 @@ const DiyCanvas = ({ diyHook, activeTool, activeColorId, showGrid = true, showBe
         const cleanup = attachZoomGestures(scrollRef.current, canvasRef);
         return () => { if (cleanup) cleanup(); };
     }, [attachZoomGestures]);
+
+    useEffect(() => {
+        if (zoomResetTrigger > 0) setZoomValue('fit');
+    }, [zoomResetTrigger, setZoomValue]);
 
     useEffect(() => {
         if (traceImage) {
@@ -119,12 +124,6 @@ const DiyCanvas = ({ diyHook, activeTool, activeColorId, showGrid = true, showBe
     }, [grid, boardSize, showGrid, showBeadId, traceImgObj, traceOpacity, isSymmetry]);
 
     useEffect(() => { redrawFullCanvas(); }, [redrawFullCanvas]);
-    // 监听工具栏发来的复位信号
-    useEffect(() => {
-        if (zoomResetTrigger > 0) {
-            setZoomValue('fit');
-        }
-    }, [zoomResetTrigger, setZoomValue]);
 
     const drawCellOnCanvas = (gx, gy, colorObj) => {
         const canvas = canvasRef.current;
@@ -214,11 +213,76 @@ const DiyCanvas = ({ diyHook, activeTool, activeColorId, showGrid = true, showBe
         const { gx, gy } = coords;
 
         if (gy >= 0 && gy < boardSize.h && gx >= 0 && gx < boardSize.w) {
+            // ================= 新增：智能吸管取色逻辑 =================
+            if (activeTool === 'picker') {
+                // 1. 优先吸取：如果格子上面已经画了豆子，直接吸取豆子颜色
+                if (grid[gy][gx]) {
+                    setActiveColorId(grid[gy][gx].id);
+                    setActiveTool('pen'); // 吸取成功后自动切回画笔
+                    return;
+                }
+                
+                // 2. 智能底图穿透吸取：如果格子是空的，且垫了底图，去原图上抠取像素
+                if (traceImgObj) {
+                    const cellSize = 24, axisOffset = 30;
+                    const gridW = boardSize.w * cellSize;
+                    const gridH = boardSize.h * cellSize;
+                    const imgRatio = traceImgObj.width / traceImgObj.height;
+                    const gridRatio = gridW / gridH;
+                    let drawW, drawH, drawX, drawY;
+
+                    if (imgRatio > gridRatio) {
+                        drawW = gridW; drawH = gridW / imgRatio; drawX = axisOffset; drawY = axisOffset + (gridH - drawH) / 2;
+                    } else {
+                        drawH = gridH; drawW = gridH * imgRatio; drawY = axisOffset; drawX = axisOffset + (gridW - drawW) / 2;
+                    }
+
+                    // 找出当前点击格子中心点相对于图片的相对坐标
+                    const px = axisOffset + gx * cellSize + cellSize / 2;
+                    const py = axisOffset + gy * cellSize + cellSize / 2;
+                    const relX = px - drawX, relY = py - drawY;
+
+                    // 如果点击的位置在图片范围内
+                    if (relX >= 0 && relX <= drawW && relY >= 0 && relY <= drawH) {
+                        const scaleX = traceImgObj.width / drawW;
+                        const scaleY = traceImgObj.height / drawH;
+                        // 还原到高清底图的真实像素点
+                        const imgX = Math.floor(relX * scaleX);
+                        const imgY = Math.floor(relY * scaleY);
+
+                        // 建一个只有 1x1 像素的隐形画布，把图片那个点的像素抠出来
+                        const tempCanvas = document.createElement('canvas');
+                        tempCanvas.width = 1; tempCanvas.height = 1;
+                        const ctx = tempCanvas.getContext('2d');
+                        ctx.drawImage(traceImgObj, imgX, imgY, 1, 1, 0, 0, 1, 1);
+                        const data = ctx.getImageData(0, 0, 1, 1).data;
+                        const r = data[0], g = data[1], b = data[2], a = data[3];
+
+                        if (a > 20) { // 如果不是完全透明的背景
+                            // 将 RGB 转换为 Lab 色彩空间，全库遍历找到视觉上最接近的拼豆颜色
+                            const currentLab = rgbToLab([r, g, b]);
+                            let minDistance = Infinity; let closestColor = PALETTE_WITH_LAB[0];
+                            for (let color of PALETTE_WITH_LAB) {
+                                const dist = colorDistanceLab(currentLab, color.lab);
+                                if (dist < minDistance) { minDistance = dist; closestColor = color; }
+                            }
+                            setActiveColorId(closestColor.id); // 选中匹配的色号
+                            setActiveTool('pen'); // 自动切回画笔
+                            return;
+                        }
+                    }
+                }
+                
+                // 3. 什么都没吸到，也切回画笔，防止卡死
+                setActiveTool('pen');
+                return;
+            }
+            // ========================================================
+
             const targetColorObj = activeTool === 'eraser' ? null : MARD_PALETTE.find(c => c.id === activeColorId);
             if (activeTool === 'fill') { fillArea(gx, gy, targetColorObj); return; }
 
             isDrawingRef.current = true;
-            // 为所有的绘图动作截取初始快照
             currentActionGridRef.current = grid.map(row => [...row]);
 
             if (activeTool === 'line') {
@@ -231,7 +295,7 @@ const DiyCanvas = ({ diyHook, activeTool, activeColorId, showGrid = true, showBe
     };
 
     const handlePointerMove = (e) => {
-        if (!isDrawingRef.current || activeTool === 'move' || activeTool === 'fill' || !currentActionGridRef.current) return;
+        if (!isDrawingRef.current || activeTool === 'move' || activeTool === 'fill' || activeTool === 'picker' || !currentActionGridRef.current) return;
         if (!e.isPrimary) return;
         if(e.cancelable) e.preventDefault();
         
@@ -242,33 +306,20 @@ const DiyCanvas = ({ diyHook, activeTool, activeColorId, showGrid = true, showBe
         if (gy >= 0 && gy < boardSize.h && gx >= 0 && gx < boardSize.w) {
             const targetColorObj = activeTool === 'eraser' ? null : MARD_PALETTE.find(c => c.id === activeColorId);
             
-            // === 动态直线绘制预览逻辑 ===
             if (activeTool === 'line') {
                 const start = startPosRef.current;
                 const basePoints = getBresenhamLine(start.x, start.y, gx, gy);
                 let allPoints = [...basePoints];
-                
-                // 如果开启了对称，镜像所有点
                 if (isSymmetry) {
                     basePoints.forEach(pt => {
                         const symX = boardSize.w - 1 - pt.x;
                         if (symX >= 0 && symX < boardSize.w && symX !== pt.x) allPoints.push({ x: symX, y: pt.y });
                     });
                 }
-
-                // 1. 把上一帧画出的直线“擦除”，恢复到最开始的快照颜色
-                previousLinePointsRef.current.forEach(pt => {
-                    const originalColor = currentActionGridRef.current[pt.y][pt.x];
-                    drawCellOnCanvas(pt.x, pt.y, originalColor);
-                });
-
-                // 2. 涂上这一帧算出的新直线
+                previousLinePointsRef.current.forEach(pt => { drawCellOnCanvas(pt.x, pt.y, currentActionGridRef.current[pt.y][pt.x]); });
                 allPoints.forEach(pt => { drawCellOnCanvas(pt.x, pt.y, targetColorObj); });
-
-                // 3. 记录当前帧作为下一帧的“历史”
                 previousLinePointsRef.current = allPoints;
             } else {
-                // 普通画笔/橡皮擦拖拽
                 executeDraw(gx, gy, targetColorObj, currentActionGridRef.current);
             }
         }
@@ -281,13 +332,10 @@ const DiyCanvas = ({ diyHook, activeTool, activeColorId, showGrid = true, showBe
         
         if (currentActionGridRef.current) {
             const finalGrid = currentActionGridRef.current;
-            
-            // 如果是直线，松手时才真正写入底层数组
             if (activeTool === 'line') {
                 const targetColorObj = activeTool === 'eraser' ? null : MARD_PALETTE.find(c => c.id === activeColorId);
                 previousLinePointsRef.current.forEach(pt => { finalGrid[pt.y][pt.x] = targetColorObj; });
             }
-            
             setGrid([...finalGrid]); 
             pushHistory(finalGrid);
         }
@@ -298,6 +346,8 @@ const DiyCanvas = ({ diyHook, activeTool, activeColorId, showGrid = true, showBe
         if (activeTool === 'eraser') return `url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/></svg>') 0 24, auto`;
         if (activeTool === 'fill') return `url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.22 8.54L15.46 4.78a2 2 0 0 0-2.83 0L3 14.41l3.59 3.59L19.22 8.54z"/><path d="M14 6l4 4"/><path d="M2 22h20"/><path d="M15 15l-4-4"/></svg>') 0 24, auto`;
         if (activeTool === 'line') return 'crosshair';
+        // === 新增：吸管工具专属的准星箭头 ===
+        if (activeTool === 'picker') return `url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3 3"/><path d="M19.3 5.3a2.4 2.4 0 0 0-3.4 0l-1.3 1.3 3.4 3.4 1.3-1.3a2.4 2.4 0 0 0 0-3.4Z"/></svg>') 0 24, auto`;
         if (activeTool === 'pen') {
             const hex = MARD_PALETTE.find(c => c.id === activeColorId)?.rgb || [100,100,100];
             return `url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="rgb(${hex[0]},${hex[1]},${hex[2]})" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>') 0 24, auto`;
@@ -323,7 +373,7 @@ const DiyCanvas = ({ diyHook, activeTool, activeColorId, showGrid = true, showBe
                     />
                 </div>
             </div>
-
+            
             {zoomValue !== 'fit' && (
                 <div className="absolute top-4 right-4 bg-slate-800/80 text-white text-[10px] font-bold px-2 py-1 rounded backdrop-blur-sm pointer-events-none z-10">
                     {Math.round(zoomValue * 100)}%
