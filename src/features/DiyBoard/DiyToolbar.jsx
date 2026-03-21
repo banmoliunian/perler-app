@@ -1,9 +1,11 @@
 import React, { useMemo } from 'react';
-import { Hand, Pencil, Eraser, PaintBucket, FlipHorizontal, Plus, Palette } from 'lucide-react';
+// 新增引入了 Minus(直线) 和 Wand2(魔棒描边)
+import { Hand, Pencil, Eraser, PaintBucket, FlipHorizontal, Plus, Palette, Minus, Wand2 } from 'lucide-react';
 import { MARD_PALETTE } from '../../constants/colors';
 
 const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActiveColorId, openColorPicker }) => {
-    const { grid, isSymmetry, setIsSymmetry } = diyHook;
+    // 提取新增的 applyStroke
+    const { grid, isSymmetry, setIsSymmetry, applyStroke } = diyHook;
 
     const usedColorIds = useMemo(() => {
         if (!grid || grid.length === 0) return [];
@@ -32,42 +34,34 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
     return (
         <div className="w-full md:w-20 bg-white border-t md:border-t-0 md:border-r border-slate-200 shadow-[0_-5px_15px_rgba(0,0,0,0.03)] md:shadow-[2px_0_10px_rgba(0,0,0,0.02)] flex flex-col z-20 shrink-0 md:h-full md:overflow-y-auto pb-safe">
             
-            {/* 上半部分：工具排 (手机横向，电脑纵向) */}
             <div className="flex flex-row md:flex-col gap-2 p-2 px-3 overflow-x-auto scrollbar-none items-center w-full">
                 <ToolButton id="move" icon={Hand} title="抓手" />
                 <ToolButton id="pen" icon={Pencil} title="画笔" />
+                {/* 新增：直线工具 */}
+                <ToolButton id="line" icon={Minus} title="直线 (拖拽绘制)" />
                 <ToolButton id="fill" icon={PaintBucket} title="油漆桶" />
                 <ToolButton id="eraser" icon={Eraser} title="橡皮擦" />
                 
                 <div className="w-px h-6 md:w-8 md:h-px bg-slate-200 mx-1 md:my-2 shrink-0"></div>
                 
-                {/* 新增：对称开关 */}
-                <ToolButton 
-                    isToggle 
-                    isActiveOverride={isSymmetry} 
-                    onClickOverride={() => setIsSymmetry(!isSymmetry)} 
-                    icon={FlipHorizontal} 
-                    title="水平对称模式" 
-                />
+                <ToolButton isToggle isActiveOverride={isSymmetry} onClickOverride={() => setIsSymmetry(!isSymmetry)} icon={FlipHorizontal} title="水平对称模式" />
+                {/* 新增：一键描边 (触发器) */}
+                <ToolButton isToggle isActiveOverride={false} onClickOverride={() => applyStroke(activeColorObj)} icon={Wand2} title="为画面一键生成包围描边" />
             </div>
 
             <div className="w-full h-px bg-slate-100 shrink-0 hidden md:block"></div>
 
-            {/* 下半部分：调色盘 (手机横向，电脑纵向) */}
             <div className="flex flex-row md:flex-col items-center gap-2 p-2 px-3 overflow-x-auto scrollbar-none w-full bg-slate-50 md:bg-transparent flex-1">
-                
-                {/* 当前颜色 */}
                 <button 
                     onClick={() => { openColorPicker('paint', (id) => { setActiveColorId(id); if (activeTool === 'move' || activeTool === 'eraser') setActiveTool('pen'); }); }}
                     className="relative w-10 h-10 md:w-12 md:h-12 rounded-full border-[3px] shadow-inner flex items-center justify-center hover:scale-105 transition-transform shrink-0"
-                    style={{ backgroundColor: activeColorObj ? `rgb(${activeColorObj.rgb.join(',')})` : '#cbd5e1', borderColor: (activeTool === 'pen' || activeTool === 'fill') ? '#4f46e5' : '#e2e8f0' }}
+                    style={{ backgroundColor: activeColorObj ? `rgb(${activeColorObj.rgb.join(',')})` : '#cbd5e1', borderColor: (activeTool === 'pen' || activeTool === 'fill' || activeTool === 'line') ? '#4f46e5' : '#e2e8f0' }}
                 >
                     {activeColorObj ? <span className="text-[10px] md:text-xs font-black mix-blend-difference text-white/90 drop-shadow-md">{activeColorId}</span> : <Palette className="w-4 h-4 text-slate-400" />}
                 </button>
 
                 <div className="w-px h-6 md:w-8 md:h-px bg-slate-300 md:bg-slate-200 mx-1 md:my-2 shrink-0"></div>
 
-                {/* 快捷取色圆点 */}
                 <div className="flex flex-row md:flex-col items-center gap-2 md:pb-4">
                     {usedColorIds.map(id => {
                         const colorObj = MARD_PALETTE.find(c => c.id === id);
@@ -92,9 +86,7 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
                     </button>
                 </div>
             </div>
-
         </div>
     );
 };
-
 export default DiyToolbar;
