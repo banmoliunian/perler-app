@@ -3,7 +3,7 @@ import { Filter, RefreshCw, Palette, X, Check, Wand2 } from 'lucide-react';
 import { MARD_PALETTE } from '../../constants/colors';
 
 const ColorPickerModal = ({
-  config, // { isOpen, mode }
+  config, 
   onClose,
   searchQuery,
   onSearchChange,
@@ -31,7 +31,7 @@ const ColorPickerModal = ({
           </button>
         </div>
 
-        {/* Search */}
+        {/* Search & 修复后的绿点提示 */}
         <div className="p-3 md:p-4 border-b border-slate-200 shrink-0">
           <input
             type="text"
@@ -40,7 +40,8 @@ const ColorPickerModal = ({
             onChange={e => onSearchChange(e.target.value)}
             className="w-full bg-slate-100 border border-slate-200 px-4 py-2.5 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-400 outline-none transition-all font-medium text-slate-700 placeholder:text-slate-400 uppercase"
           />
-          {selectedColor && usedColors.includes(selectedColor.id) && (
+          {/* === 修复：绿点说明排版，防止折行错位 === */}
+          {colorStats && colorStats.length > 0 && (
             <div className="mt-4 md:mt-5 flex items-start bg-emerald-50/50 border border-emerald-100 p-2.5 md:p-3 rounded-lg md:rounded-xl">
               <div className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-emerald-500 shrink-0 mt-[5px] md:mt-[6px] mr-2"></div>
               <p className="text-[10px] md:text-xs text-slate-600 leading-relaxed text-left m-0">
