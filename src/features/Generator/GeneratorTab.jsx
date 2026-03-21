@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
-import { Upload, Crop, Settings, SlidersHorizontal, ChevronDown, ChevronUp, RefreshCw, Download, Grid3X3, Palette, ImageIcon, Sparkles, X, ArrowRight } from 'lucide-react';
+import { Upload, Crop, Settings, SlidersHorizontal, ChevronDown, ChevronUp, RefreshCw, Download, Grid3X3, Palette, ImageIcon, Sparkles, X, ArrowRight, FlipHorizontal } from 'lucide-react';
 import { MARD_PALETTE } from '../../constants/colors';
 import { useCanvasZoom } from '../../hooks/useCanvasZoom';
 import { drawCheckerboard } from '../../utils/canvasUtils';
@@ -18,7 +18,8 @@ const GeneratorTab = ({
         colorLimit, setColorLimit, noiseThreshold, setNoiseThreshold,
         edgeEnhance, setEdgeEnhance, despeckle, setDespeckle,
         ditherMode, setDitherMode, autoRemoveBg, setAutoRemoveBg,
-        excludedColors, setExcludedColors, applyGlobalColorReplace
+        excludedColors, setExcludedColors, applyGlobalColorReplace,
+        toggleMirror
     } = generatorHook;
 
     // UI 视觉状态
@@ -480,28 +481,48 @@ const GeneratorTab = ({
             <div className="lg:col-span-3 bg-white p-3 md:p-5 rounded-xl md:rounded-2xl shadow-sm border border-slate-200 min-h-[400px] md:min-h-[500px] flex flex-col relative overflow-hidden">
                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-400 to-violet-400"></div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-3 md:mb-4 shrink-0 gap-3 relative">
-                    <h2 className="text-base md:text-lg font-bold text-slate-800 flex items-center">
-                        <ImageIcon className="w-4 h-4 md:w-5 md:h-5 mr-2 text-indigo-500" />
-                        图纸实时预览区
-                    </h2>
+                {/* === 重构后的顶部 Header 区域 === */}
+                <div className="flex flex-col mb-3 md:mb-4 shrink-0 gap-2 relative">
 
+                    {/* 第一行：标题与操作按钮严格保持在同一水平线 */}
+                    <div className="flex items-center justify-between w-full">
+                        <h2 className="text-base md:text-lg font-bold text-slate-800 flex items-center shrink-0">
+                            <ImageIcon className="w-4 h-4 md:w-5 md:h-5 mr-1.5 md:mr-2 text-indigo-500" />
+                            图纸实时预览区
+                        </h2>
+
+                        {patternGrid && (
+                            <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
+                                <button
+                                    onClick={toggleMirror}
+                                    className="flex items-center justify-center bg-white text-slate-600 border border-slate-300 text-xs md:text-sm font-bold px-2.5 md:px-3 py-1.5 md:py-2 rounded-lg md:rounded-xl shadow-sm hover:bg-slate-50 transition-all"
+                                >
+                                    <FlipHorizontal className="w-3.5 h-3.5 md:w-4 md:h-4 mr-1" /> 镜像
+                                </button>
+
+                                <button
+                                    onClick={() => {
+                                        generatorHook.setEditGrid(patternGrid.map(row => [...row]));
+                                        generatorHook.setEditHistory([patternGrid.map(row => [...row])]);
+                                        generatorHook.setEditHistoryIndex(0);
+                                        generatorHook.triggerZoomReset();
+                                        setIsSuperEditMode(true);
+                                    }}
+                                    className="flex items-center justify-center bg-indigo-600 text-white text-xs md:text-sm font-bold px-3 md:px-4 py-1.5 md:py-2 rounded-lg md:rounded-xl shadow-md hover:bg-indigo-700 hover:-translate-y-0.5 transition-all"
+                                >
+                                    <Sparkles className="w-3.5 h-3.5 md:w-4 md:h-4 mr-1" /> 精细编辑
+                                </button>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* 第二行：提示小气泡（仅在生成图纸后显示） */}
                     {patternGrid && (
-                        <button
-                            onClick={() => {
-                                // 1. 将生成出来的图纸深拷贝，交给精细画板的底层状态去接管
-                                generatorHook.setEditGrid(patternGrid.map(row => [...row]));
-                                generatorHook.setEditHistory([patternGrid.map(row => [...row])]);
-                                generatorHook.setEditHistoryIndex(0);
-                                // 2. 告诉精细画板：打开的瞬间重置一下比例，让它呆在正中央
-                                generatorHook.triggerZoomReset();
-                                // 3. 打开弹窗
-                                setIsSuperEditMode(true);
-                            }}
-                            className="flex items-center justify-center bg-indigo-600 text-white text-sm font-bold px-4 py-2 md:py-2.5 rounded-xl shadow-md hover:bg-indigo-700 hover:-translate-y-0.5 transition-all"
-                        >
-                            <Sparkles className="w-4 h-4 mr-1.5" /> ✨ 精细编辑 (超级画板)
-                        </button>
+                        <div className="bg-amber-50/80 border border-amber-100 px-2.5 py-1.5 rounded-lg w-fit flex items-center mt-0.5">
+                            <span className="text-[10px] md:text-xs text-amber-600 font-medium flex items-center">
+                                <span className="mr-1">💡</span> 提示：拼豆熨烫后成品会反向，可提前在此“镜像”翻转图纸
+                            </span>
+                        </div>
                     )}
                 </div>
 

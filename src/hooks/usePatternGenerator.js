@@ -382,6 +382,20 @@ export const usePatternGenerator = () => {
     if (hasChanges) { setEditGrid(newGrid); pushEditHistory(newGrid); }
   }, [editGrid, pushEditHistory]);
 
+  // === 新增：一键水平镜像翻转图纸 ===
+  const toggleMirror = useCallback(() => {
+    if (!patternGrid || patternGrid.length === 0) return;
+    // 将每一行数组反转
+    const newGrid = patternGrid.map(row => [...row].reverse());
+    setPatternGrid(newGrid);
+    // 记入历史记录，支持撤销
+    setHistory(prev => {
+        const newHistory = [...prev, newGrid];
+        if (newHistory.length > 30) newHistory.shift();
+        return newHistory;
+    });
+}, [patternGrid]);
+
   return {
     imageSrc, patternGrid, setPatternGrid, history, setHistory,
     isProcessing, beadStats, colorStats, beadWidth, setBeadWidth,
@@ -391,6 +405,7 @@ export const usePatternGenerator = () => {
     lineThreshold, setLineThreshold, // === 暴露线稿保护拉杆 ===
     autoRemoveBg, setAutoRemoveBg, excludedColors, setExcludedColors,
     applyNewImage, handlePresetClick, applyGlobalColorReplace, undo, generatePattern,
+    toggleMirror,
     editGrid, setEditGrid, editHistory, setEditHistory, editHistoryIndex, setEditHistoryIndex,
     pushEditHistory, undoEdit, redoEdit, fillEditArea, applyStroke, zoomResetTrigger, triggerZoomReset
   };

@@ -1,14 +1,14 @@
 import React, { useRef, useEffect, useState, useMemo, useCallback } from 'react';
-// 新增引入了 Wand2(描边) 和 Focus(复位) 图标
-import { Pencil, Eraser, PaintBucket, Undo, Redo, Save, X, Palette, Wand2, Focus } from 'lucide-react';
+// 引入新增的 Hand (抓手) 图标
+import { Pencil, Eraser, PaintBucket, Undo, Redo, Save, X, Palette, Wand2, Focus, Hand } from 'lucide-react';
 import { useCanvasZoom } from '../../hooks/useCanvasZoom';
 import { MARD_PALETTE } from '../../constants/colors';
 import { drawCheckerboard } from '../../utils/canvasUtils';
 
 const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
-    // 解构出新增的三个方法/变量
     const { editGrid, setEditGrid, editHistoryIndex, editHistory, pushEditHistory, undoEdit, redoEdit, fillEditArea, applyStroke, zoomResetTrigger, triggerZoomReset } = generatorHook;
 
+    // 默认工具依然是画笔
     const [activeTool, setActiveTool] = useState('pen');
     const [activeColorId, setActiveColorId] = useState('H7');
     const activeColorObj = MARD_PALETTE.find(c => c.id === activeColorId);
@@ -27,17 +27,16 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
         return () => { if (cleanup) cleanup(); };
     }, [attachZoomGestures]);
 
-    // === 核心补丁 1：强制初次渲染后执行一次居中对齐，解决左上角偏离问题 ===
     useEffect(() => {
-        setTimeout(() => setZoomValue('fit'), 50); // 留出一点渲染时间缓冲
+        setTimeout(() => setZoomValue('fit'), 50); 
     }, [setZoomValue]);
 
-    // === 核心补丁 2：监听工具栏发来的复位信号 ===
     useEffect(() => {
         if (zoomResetTrigger > 0) setZoomValue('fit');
     }, [zoomResetTrigger, setZoomValue]);
 
     const redrawFullCanvas = useCallback(() => {
+        // ... 之前的重绘逻辑保持不变 ...
         if (!editGrid || editGrid.length === 0 || !canvasRef.current) return;
         const canvas = canvasRef.current;
         const ctx = canvas.getContext('2d');
@@ -97,6 +96,7 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
     useEffect(() => { redrawFullCanvas(); }, [redrawFullCanvas]);
 
     const drawCellOnCanvas = (gx, gy, colorObj) => {
+        // ... 之前的代码不变 ...
         const canvas = canvasRef.current;
         if (!canvas) return;
         const ctx = canvas.getContext('2d');
@@ -140,7 +140,8 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
     };
 
     const handlePointerDown = (e) => {
-        if (!editGrid || editGrid.length === 0) return;
+        // === 拦截抓手工具的下笔 ===
+        if (activeTool === 'move' || !editGrid || editGrid.length === 0) return;
         if (!e.isPrimary) return;
         if(e.cancelable) e.preventDefault();
         try { e.target.setPointerCapture(e.pointerId); } catch(err){}
@@ -165,7 +166,7 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
     };
 
     const handlePointerMove = (e) => {
-        if (!isDrawingRef.current || activeTool === 'fill' || !currentActionGridRef.current) return;
+        if (!isDrawingRef.current || activeTool === 'move' || activeTool === 'fill' || !currentActionGridRef.current) return;
         if (!e.isPrimary) return;
         if(e.cancelable) e.preventDefault();
         
@@ -199,7 +200,6 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
     const canUndo = editHistoryIndex > 0;
     const canRedo = editHistoryIndex < editHistory.length - 1;
 
-    // === 同步 DIY 工具栏的 UI 组件 ===
     const ToolButton = ({ id, icon: Icon, title, label, isToggle = false, isActiveOverride, onClickOverride }) => {
         const isActive = isToggle ? isActiveOverride : activeTool === id;
         const handleClick = onClickOverride || (() => setActiveTool(id));
@@ -217,44 +217,51 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
 
     return (
         <div className="fixed inset-0 z-[2000] bg-slate-900/90 flex flex-col animate-in fade-in duration-200">
-            {/* 顶栏工具栏 */}
-            <div className="flex gap-1.5 md:gap-2 p-2 px-3 md:px-4 overflow-x-auto scrollbar-none items-center bg-white border-b border-slate-200 shrink-0 shadow-sm z-10">
-                <ToolButton id="pen" icon={Pencil} title="画笔" label="画笔" />
-                <ToolButton id="fill" icon={PaintBucket} title="油漆桶" label="填充" />
-                <ToolButton id="eraser" icon={Eraser} title="橡皮擦" label="橡皮" />
+            {/* === 核心重构：顶栏布局左右分离，解决手机端遮挡问题 === */}
+            <div className="flex items-center justify-between bg-white border-b border-slate-200 shrink-0 shadow-sm z-10 w-full overflow-hidden">
                 
-                <div className="w-px h-6 bg-slate-200 mx-1 shrink-0"></div>
-                
-                {/* 加入新的工具 */}
-                <ToolButton isToggle isActiveOverride={false} onClickOverride={() => applyStroke(activeColorObj)} icon={Wand2} title="为画面一键生成包围描边" label="描边" />
-                <ToolButton isToggle isActiveOverride={false} onClickOverride={triggerZoomReset} icon={Focus} title="复位视角并居中" label="复位" />
+                {/* 左半部分：所有工具，横向超出则可滑动 */}
+                <div className="flex gap-1.5 md:gap-2 p-2 px-3 overflow-x-auto scrollbar-none items-center flex-1">
+                    {/* 新增了抓手工具 */}
+                    <ToolButton id="move" icon={Hand} title="抓手 (平移画布)" label="抓手" />
+                    <ToolButton id="pen" icon={Pencil} title="画笔" label="画笔" />
+                    <ToolButton id="fill" icon={PaintBucket} title="油漆桶" label="填充" />
+                    <ToolButton id="eraser" icon={Eraser} title="橡皮擦" label="橡皮" />
+                    
+                    <div className="w-px h-6 bg-slate-200 mx-1 shrink-0"></div>
+                    
+                    <ToolButton isToggle isActiveOverride={false} onClickOverride={() => applyStroke(activeColorObj)} icon={Wand2} title="为画面一键生成包围描边" label="描边" />
+                    <ToolButton isToggle isActiveOverride={false} onClickOverride={triggerZoomReset} icon={Focus} title="复位视角并居中" label="复位" />
 
-                <div className="w-px h-6 bg-slate-200 mx-1 shrink-0"></div>
+                    <div className="w-px h-6 bg-slate-200 mx-1 shrink-0"></div>
 
-                {/* 撤销重做也改为上图标下文字，保持视觉统一 */}
-                <button onClick={undoEdit} disabled={!canUndo} className={`p-1.5 min-w-[44px] rounded-xl transition-all flex flex-col items-center justify-center shrink-0 ${canUndo ? 'text-slate-500 hover:bg-slate-100 hover:text-indigo-600' : 'text-slate-300'}`}>
-                    <Undo className="w-4 h-4 mb-1" />
-                    <span className="text-[9px] font-medium leading-none">撤销</span>
-                </button>
-                <button onClick={redoEdit} disabled={!canRedo} className={`p-1.5 min-w-[44px] rounded-xl transition-all flex flex-col items-center justify-center shrink-0 ${canRedo ? 'text-slate-500 hover:bg-slate-100 hover:text-indigo-600' : 'text-slate-300'}`}>
-                    <Redo className="w-4 h-4 mb-1" />
-                    <span className="text-[9px] font-medium leading-none">重做</span>
-                </button>
+                    <button onClick={undoEdit} disabled={!canUndo} className={`p-1.5 min-w-[44px] rounded-xl transition-all flex flex-col items-center justify-center shrink-0 ${canUndo ? 'text-slate-500 hover:bg-slate-100 hover:text-indigo-600' : 'text-slate-300'}`}>
+                        <Undo className="w-4 h-4 mb-1" />
+                        <span className="text-[9px] font-medium leading-none">撤销</span>
+                    </button>
+                    <button onClick={redoEdit} disabled={!canRedo} className={`p-1.5 min-w-[44px] rounded-xl transition-all flex flex-col items-center justify-center shrink-0 ${canRedo ? 'text-slate-500 hover:bg-slate-100 hover:text-indigo-600' : 'text-slate-300'}`}>
+                        <Redo className="w-4 h-4 mb-1" />
+                        <span className="text-[9px] font-medium leading-none">重做</span>
+                    </button>
 
-                <div className="w-px h-6 bg-slate-200 mx-1 shrink-0"></div>
+                    <div className="w-px h-6 bg-slate-200 mx-1 shrink-0"></div>
 
-                <button 
-                    onClick={() => openColorPicker('paint', (id) => { setActiveColorId(id); if (activeTool === 'eraser') setActiveTool('pen'); })}
-                    className="w-10 h-10 rounded-full border-4 border-slate-100 shadow-sm flex items-center justify-center hover:scale-105 transition-transform shrink-0"
-                    style={{ backgroundColor: activeColorObj ? `rgb(${activeColorObj.rgb.join(',')})` : '#cbd5e1' }}
-                >
-                    {activeColorObj ? <span className="text-[10px] font-black mix-blend-difference text-white">{activeColorId}</span> : <Palette className="w-4 h-4 text-slate-400" />}
-                </button>
+                    <button 
+                        onClick={() => openColorPicker('paint', (id) => { setActiveColorId(id); if (activeTool === 'eraser' || activeTool === 'move') setActiveTool('pen'); })}
+                        className="w-10 h-10 rounded-full border-4 border-slate-100 shadow-sm flex items-center justify-center hover:scale-105 transition-transform shrink-0"
+                        style={{ backgroundColor: activeColorObj ? `rgb(${activeColorObj.rgb.join(',')})` : '#cbd5e1' }}
+                    >
+                        {activeColorObj ? <span className="text-[10px] font-black mix-blend-difference text-white">{activeColorId}</span> : <Palette className="w-4 h-4 text-slate-400" />}
+                    </button>
+                </div>
 
-                <div className="flex-1"></div>
-                
-                <button onClick={onClose} className="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100 rounded-xl transition-colors shrink-0">取消</button>
-                <button onClick={() => { onSave(); onClose(); }} className="px-4 py-2 text-sm font-bold bg-indigo-600 text-white hover:bg-indigo-700 rounded-xl shadow-md transition-colors flex items-center shrink-0"><Save className="w-4 h-4 mr-1.5"/> 保存</button>
+                {/* 右半部分：保存取消按钮，绝对固定不被挤走 */}
+                <div className="flex items-center gap-1.5 md:gap-2 p-2 pl-3 border-l border-slate-200 bg-slate-50 shrink-0 shadow-[-4px_0_10px_rgba(0,0,0,0.02)]">
+                    <button onClick={onClose} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-slate-500 hover:bg-slate-200 rounded-xl transition-colors shrink-0">取消</button>
+                    <button onClick={() => { onSave(); onClose(); }} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold bg-indigo-600 text-white hover:bg-indigo-700 rounded-xl shadow-md transition-colors flex items-center shrink-0">
+                        <Save className="w-4 h-4 mr-1.5 hidden md:block"/> 保存
+                    </button>
+                </div>
             </div>
 
             {/* 画布主区域 */}
@@ -266,8 +273,13 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
                     >
                         <canvas 
                             ref={canvasRef} 
-                            className="block rounded-md select-none shadow-sm touch-none" 
-                            style={{ imageRendering: 'pixelated', cursor: activeTool === 'eraser' ? 'crosshair' : 'default', ...(zoomValue === 'fit' ? { maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' } : { width: '100%', height: '100%' }) }}
+                            // === 自动切换触摸行为：抓手模式下恢复 touch-auto 允许顺滑拖拽 ===
+                            className={`block rounded-md select-none shadow-sm ${activeTool !== 'move' ? 'touch-none' : 'touch-auto'}`} 
+                            style={{ 
+                                imageRendering: 'pixelated', 
+                                cursor: activeTool === 'move' ? 'grab' : (activeTool === 'eraser' ? 'crosshair' : 'default'), 
+                                ...(zoomValue === 'fit' ? { maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' } : { width: '100%', height: '100%' }) 
+                            }}
                             onPointerDown={handlePointerDown}
                             onPointerMove={handlePointerMove}
                             onPointerUp={handlePointerUp}
