@@ -181,7 +181,6 @@ const GeneratorTab = ({
         drawMainCanvas();
     }, [drawMainCanvas]);
 
-    // 处理原生导出事件 (集成水印)
     const handleExportClick = () => {
         if (!canvasRef.current) return;
         const sourceCanvas = canvasRef.current;
@@ -218,7 +217,7 @@ const GeneratorTab = ({
         link.href = tempCanvas.toDataURL('image/png');
         link.click();
 
-        if (onExport) onExport(); // 触发上层提示信息
+        if (onExport) onExport();
     };
 
     return (
@@ -410,7 +409,6 @@ const GeneratorTab = ({
                                     </button>
                                 </div>
 
-                                {/* 丢失的执行按钮补在这里 */}
                                 <button
                                     onClick={() => applyGlobalColorReplace(replaceFromId, replaceToId, window.alert)}
                                     disabled={!patternGrid || !replaceFromId || !replaceToId}
@@ -474,7 +472,16 @@ const GeneratorTab = ({
 
                     {patternGrid && (
                         <button
-                            onClick={() => setIsSuperEditMode(true)}
+                            onClick={() => {
+                                // 1. 将生成出来的图纸深拷贝，交给精细画板的底层状态去接管
+                                generatorHook.setEditGrid(patternGrid.map(row => [...row]));
+                                generatorHook.setEditHistory([patternGrid.map(row => [...row])]);
+                                generatorHook.setEditHistoryIndex(0);
+                                // 2. 告诉精细画板：打开的瞬间重置一下比例，让它呆在正中央
+                                generatorHook.triggerZoomReset();
+                                // 3. 打开弹窗
+                                setIsSuperEditMode(true);
+                            }}
                             className="flex items-center justify-center bg-indigo-600 text-white text-sm font-bold px-4 py-2 md:py-2.5 rounded-xl shadow-md hover:bg-indigo-700 hover:-translate-y-0.5 transition-all"
                         >
                             <Sparkles className="w-4 h-4 mr-1.5" /> ✨ 精细编辑 (超级画板)
@@ -514,15 +521,20 @@ const GeneratorTab = ({
             {/* 全屏超级画板弹窗挂载 */}
             {isSuperEditMode && (
                 <SuperBoard
-                    patternGrid={patternGrid}
-                    setPatternGrid={generatorHook.setPatternGrid}
-                    history={generatorHook.history}
-                    setHistory={generatorHook.setHistory}
-                    colorStats={colorStats}
+                    // 注意：现在我们正确地把整个 hook 传给它了！
+                    generatorHook={generatorHook}
                     onClose={() => setIsSuperEditMode(false)}
+                    onSave={() => {
+                        // 在保存时，把精细编辑里涂好的格子，全部拿回主图纸上
+                        generatorHook.setPatternGrid(generatorHook.editGrid.map(row => [...row]));
+                        // 顺便往主页面的撤销历史里记一笔
+                        generatorHook.setHistory(prev => {
+                            const newHistory = [...prev, generatorHook.editGrid.map(row => [...row])];
+                            if (newHistory.length > 30) newHistory.shift();
+                            return newHistory;
+                        });
+                    }}
                     openColorPicker={openColorPicker}
-                    showGrid={showGrid}
-                    showBeadId={showBeadId}
                 />
             )}
         </div>
