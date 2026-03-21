@@ -305,6 +305,49 @@ export const usePatternGenerator = () => {
     }
   }, [history]);
 
+  // === 新增：复位视角触发器 ===
+  const [zoomResetTrigger, setZoomResetTrigger] = useState(0);
+  const triggerZoomReset = useCallback(() => setZoomResetTrigger(prev => prev + 1), []);
+
+  // === 新增：超级画板的一键智能描边算法 (8向包围) ===
+  const applyStroke = useCallback((targetColorObj) => {
+    if (!editGrid || editGrid.length === 0 || !targetColorObj) return;
+    const h = editGrid.length;
+    const w = editGrid[0].length;
+    let hasChanges = false;
+    const newGrid = editGrid.map(row => [...row]);
+
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            // 只有空白格子才会被涂上描边
+            if (editGrid[y][x] === null) {
+                let hasColoredNeighbor = false;
+                for (let dy = -1; dy <= 1; dy++) {
+                    for (let dx = -1; dx <= 1; dx++) {
+                        if (dx === 0 && dy === 0) continue;
+                        const ny = y + dy, nx = x + dx;
+                        if (ny >= 0 && ny < h && nx >= 0 && nx < w) {
+                            if (editGrid[ny][nx] !== null) {
+                                hasColoredNeighbor = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (hasColoredNeighbor) break;
+                }
+                if (hasColoredNeighbor) {
+                    newGrid[y][x] = targetColorObj;
+                    hasChanges = true;
+                }
+            }
+        }
+    }
+    if (hasChanges) {
+        setEditGrid(newGrid);
+        pushEditHistory(newGrid);
+    }
+  }, [editGrid, pushEditHistory]);
+
   return {
     imageSrc,
     patternGrid,
@@ -329,6 +372,9 @@ export const usePatternGenerator = () => {
     handlePresetClick,
     applyGlobalColorReplace,
     undo,
-    generatePattern
+    generatePattern,
+
+    applyStroke,
+    zoomResetTrigger, triggerZoomReset
   };
 };
