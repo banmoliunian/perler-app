@@ -14,6 +14,11 @@ const ColorPickerModal = ({
 }) => {
   if (!config.isOpen) return null;
 
+  // === 逻辑修正：判定是否需要显示“当前已使用”提示 ===
+  // 1. replacement: 色号替换流程 (from/to)
+  // 2. exclude: 智能过滤流程 (用于标记哪些缺货色号在图中存在)
+  const shouldShowUsageHint = config.mode === 'from' || config.mode === 'to' || config.mode === 'exclude';
+
   return (
     <div className="fixed inset-0 z-[4000] bg-slate-900/60 flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white rounded-2xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl animate-in zoom-in-95">
@@ -31,7 +36,7 @@ const ColorPickerModal = ({
           </button>
         </div>
 
-        {/* Search & 修复后的绿点提示 */}
+        {/* Search & 提示区域 */}
         <div className="p-3 md:p-4 border-b border-slate-200 shrink-0">
           <input
             type="text"
@@ -40,12 +45,13 @@ const ColorPickerModal = ({
             onChange={e => onSearchChange(e.target.value)}
             className="w-full bg-slate-100 border border-slate-200 px-4 py-2.5 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-400 outline-none transition-all font-medium text-slate-700 placeholder:text-slate-400 uppercase"
           />
-          {/* === 修复：绿点说明排版，防止折行错位 === */}
-          {colorStats && colorStats.length > 0 && (
+          
+          {/* === 修复：在替换模式和智能过滤模式下均显示提示 === */}
+          {shouldShowUsageHint && colorStats && colorStats.length > 0 && (
             <div className="mt-4 md:mt-5 flex items-start bg-emerald-50/50 border border-emerald-100 p-2.5 md:p-3 rounded-lg md:rounded-xl">
               <div className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-emerald-500 shrink-0 mt-[5px] md:mt-[6px] mr-2"></div>
               <p className="text-[10px] md:text-xs text-slate-600 leading-relaxed text-left m-0">
-                带 <span className="text-emerald-600 font-bold mx-0.5">绿点</span> 的表示当前图纸正在使用的色号，优先推荐使用这些颜色进行替换，以保持画面色彩统一。
+                带 <span className="text-emerald-600 font-bold mx-0.5">绿点</span> 的表示当前图纸正在使用的色号，优先推荐选择这些颜色，以保持画面色彩统一。
               </p>
             </div>
           )}
@@ -55,7 +61,8 @@ const ColorPickerModal = ({
         <div className="flex-1 overflow-y-auto p-4 md:p-5 grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-3 md:gap-4 content-start bg-slate-50/50">
           {MARD_PALETTE.filter(c => c.id.toLowerCase().includes(searchQuery.toLowerCase()) || c.name?.toLowerCase().includes(searchQuery.toLowerCase())).map(c => {
             const isSelected = config.mode === 'exclude' ? tempSelectedColors.includes(c.id) : false;
-            const isUsed = colorStats?.some(stat => stat.id === c.id);
+            // 绿点逻辑：在替换模式或过滤模式下，且该颜色在图纸中存在时显示
+            const isUsed = shouldShowUsageHint && colorStats?.some(stat => stat.id === c.id);
 
             return (
               <button
@@ -63,7 +70,11 @@ const ColorPickerModal = ({
                 onClick={() => onColorClick(c.id)}
                 className={`relative flex flex-col items-center p-2 md:p-3 rounded-xl border-2 transition-all ${isSelected ? 'border-indigo-500 bg-indigo-50 scale-105 shadow-md' : 'border-slate-200 bg-white hover:border-indigo-300 hover:shadow-sm'}`}
               >
-                {isUsed && config.mode === 'exclude' && !isSelected && <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-emerald-400 rounded-full shadow-sm border border-white" title="图纸中已使用"></span>}
+                {/* 绿点显示 */}
+                {isUsed && (
+                    <span className="absolute top-1 right-1 w-2 md:w-2.5 h-2 md:h-2.5 bg-emerald-400 rounded-full shadow-sm border border-white" title="图纸中已使用"></span>
+                )}
+                
                 {isSelected && <span className="absolute -top-2 -right-2 bg-indigo-500 text-white rounded-full p-0.5 shadow-sm z-10"><Check className="w-3.5 h-3.5" /></span>}
                 <span className="w-7 h-7 md:w-8 md:h-8 rounded-full shadow-inner border border-slate-200/60 mb-1.5" style={{ backgroundColor: `rgb(${c.rgb.join(',')})` }}></span>
                 <span className={`text-xs font-bold ${isSelected ? 'text-indigo-700' : 'text-slate-700'}`}>{c.id}</span>
@@ -72,7 +83,7 @@ const ColorPickerModal = ({
           })}
         </div>
 
-        {/* Footer (Only for Exclude mode) */}
+        {/* Footer (仅限 Exclude 模式) */}
         {config.mode === 'exclude' && (
           <div className="p-4 border-t border-slate-200 bg-white flex justify-between items-center shrink-0 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
             <span className="text-sm text-slate-600 font-medium">
