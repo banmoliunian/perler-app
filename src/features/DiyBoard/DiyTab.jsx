@@ -162,7 +162,7 @@ const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor }) =>
         <div className="flex flex-col h-[calc(100vh-140px)] md:h-[calc(100vh-100px)] -mx-4 -mb-4 sm:-mx-6 sm:-mb-6 lg:-mx-8 lg:-mb-8 bg-slate-100 relative animate-in fade-in duration-300 overflow-hidden">
             <DiyTopBar diyHook={diyHook} onExit={handleExit} showToast={showToast} />
             <div className="flex flex-col-reverse md:flex-row flex-1 overflow-hidden relative">
-                <DiyToolbar diyHook={diyHook} activeTool={activeTool} setActiveTool={setActiveTool} activeColorId={activeColorId} setActiveColorId={setActiveColorId} openColorPicker={openColorPicker} />
+                <DiyToolbar diyHook={diyHook} activeTool={activeTool} setActiveTool={setActiveTool} activeColorId={activeColorId} setActiveColorId={setActiveColorId} openColorPicker={openColorPicker} toggleMirror={diyHook.toggleMirror}/>
                 <DiyCanvas 
                     diyHook={diyHook} 
                     activeTool={activeTool} 
