@@ -280,41 +280,57 @@ const GeneratorTab = ({
 
                             {isAdvancedOpen && (
                                 <div className="mt-4 space-y-4 animate-in slide-in-from-top-2 fade-in duration-200">
-                                    <div className="space-y-1.5">
+                                    <div className="space-y-1.5 bg-slate-50 p-2.5 rounded-lg border border-slate-100">
                                         <div className="flex justify-between items-center text-xs">
-                                            <span className="text-slate-600 font-medium" title="强制将全图颜色限制在多少种以内">最高颜色上限 (聚类)</span>
+                                            <span className="text-slate-700 font-bold" title="提取出全图最具代表性的颜色，数字越小画面越平涂，越高越写实">全局色板上限 (智能聚类)</span>
                                             <span className="font-bold text-indigo-600 bg-white px-1.5 py-0.5 rounded shadow-sm border border-indigo-100">{colorLimit === 0 ? '不限制' : `${colorLimit} 色`}</span>
                                         </div>
-                                        <input type="range" min="0" max="100" step="1" value={colorLimit} onChange={(e) => setColorLimit(parseInt(e.target.value))} className="w-full h-1 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
+                                        <input type="range" min="5" max="100" step="1" value={colorLimit} onChange={(e) => setColorLimit(parseInt(e.target.value))} className="w-full h-1 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-500 my-1" />
                                     </div>
 
-                                    <div className="space-y-1.5">
-                                        <div className="flex justify-between items-center text-xs">
-                                            <span className="text-slate-600 font-medium" title="占比低于此值的颜色会被抛弃并融合">杂色剔除比率</span>
-                                            <span className="font-bold text-indigo-600 bg-white px-1.5 py-0.5 rounded shadow-sm border border-indigo-100">{noiseThreshold.toFixed(1)}%</span>
+                                    <div className="space-y-3">
+                                        <div className="space-y-1.5">
+                                            <div className="flex justify-between items-center text-xs">
+                                                <span className="text-slate-600 font-medium" title="提高对比度可以保护线条和高光不被灰度吃掉">原图对比度 (让画面更通透)</span>
+                                                <span className="font-bold text-indigo-600 bg-white px-1.5 py-0.5 rounded shadow-sm border border-indigo-100">{Math.round(generatorHook.contrast * 100)}%</span>
+                                            </div>
+                                            <input type="range" min="1" max="2" step="0.1" value={generatorHook.contrast} onChange={(e) => generatorHook.setContrast(parseFloat(e.target.value))} className="w-full h-1 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
                                         </div>
-                                        <input type="range" min="0" max="5" step="0.1" value={noiseThreshold} onChange={(e) => setNoiseThreshold(parseFloat(e.target.value))} className="w-full h-1 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
+
+                                        <div className="space-y-1.5">
+                                            <div className="flex justify-between items-center text-xs">
+                                                <span className="text-slate-600 font-medium" title="提高饱和度让颜色更通透不发灰">原图饱和度 (动漫色彩起飞)</span>
+                                                <span className="font-bold text-indigo-600 bg-white px-1.5 py-0.5 rounded shadow-sm border border-indigo-100">{Math.round(generatorHook.saturation * 100)}%</span>
+                                            </div>
+                                            <input type="range" min="1" max="2" step="0.1" value={generatorHook.saturation} onChange={(e) => generatorHook.setSaturation(parseFloat(e.target.value))} className="w-full h-1 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
+                                        </div>
+
+                                        {/* === 🚀 新增：暗部线稿保护阈值拉杆 🚀 === */}
+                                        {generatorHook.ditherMode === 'none' && (
+                                            <div className="space-y-1.5 bg-indigo-50 p-2.5 rounded-lg border border-indigo-100">
+                                                <div className="flex justify-between items-center text-xs">
+                                                    <span className="text-indigo-800 font-bold" title="只要网格内的黑线像素占比超过此值，这颗拼豆强制变黑。越小越容易保留细线，越大线条越容易断裂。">智能线稿保护阈值 (防断线)</span>
+                                                    <span className="font-bold text-indigo-600 bg-white px-1.5 py-0.5 rounded shadow-sm border border-indigo-200">{generatorHook.lineThreshold}%</span>
+                                                </div>
+                                                <input type="range" min="1" max="50" step="1" value={generatorHook.lineThreshold} onChange={(e) => generatorHook.setLineThreshold(parseInt(e.target.value))} className="w-full h-1 bg-indigo-200 rounded-lg appearance-none cursor-pointer accent-indigo-600 my-1" />
+                                                <p className="text-[10px] text-indigo-600/80 leading-snug mt-1">
+                                                    <b>专治细线断裂。</b>拉得越低，越容易保住头发尖等极细线稿（推荐10%~20%）。
+                                                </p>
+                                            </div>
+                                        )}
                                     </div>
 
                                     <div className="flex flex-col gap-1.5 pt-2 border-t border-indigo-100/60">
                                         <label className="text-[10px] md:text-xs font-medium text-slate-600">渲染过渡方式</label>
                                         <div className="flex bg-white rounded-md p-1 border border-slate-200 shadow-sm">
-                                            <button onClick={() => setDitherMode('none')} className={`flex-1 text-[10px] py-1 rounded transition-colors ${ditherMode === 'none' ? 'bg-indigo-100 text-indigo-700 shadow-sm font-bold' : 'text-slate-500 hover:bg-slate-50'}`}>清晰色块</button>
-                                            <button onClick={() => setDitherMode('atkinson')} className={`flex-1 text-[10px] py-1 rounded transition-colors ${ditherMode === 'atkinson' ? 'bg-indigo-100 text-indigo-700 shadow-sm font-bold' : 'text-slate-500 hover:bg-slate-50'}`}>防抖动过渡</button>
+                                            <button onClick={() => setDitherMode('none')} className={`flex-1 text-[10px] py-1 rounded transition-colors ${ditherMode === 'none' ? 'bg-indigo-100 text-indigo-700 shadow-sm font-bold' : 'text-slate-500 hover:bg-slate-50'}`}>众数硬边缘</button>
+                                            <button onClick={() => setDitherMode('atkinson')} className={`flex-1 text-[10px] py-1 rounded transition-colors ${ditherMode === 'atkinson' ? 'bg-indigo-100 text-indigo-700 shadow-sm font-bold' : 'text-slate-500 hover:bg-slate-50'}`}>均值柔和过渡 (写实)</button>
                                         </div>
                                     </div>
 
-                                    <div className="space-y-2 pt-2 border-t border-indigo-100/60">
+                                    <div className="pt-2 border-t border-indigo-100/60">
                                         <div className="flex justify-between items-center">
-                                            <label className="text-xs font-medium text-slate-700">边缘线条强化</label>
-                                            <button onClick={() => setEdgeEnhance(!edgeEnhance)} className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${edgeEnhance ? 'bg-indigo-500' : 'bg-slate-300'}`}><span className={`inline-block h-2.5 w-2.5 transform rounded-full bg-white transition-transform ${edgeEnhance ? 'translate-x-4' : 'translate-x-0.5'}`} /></button>
-                                        </div>
-                                        <div className="flex justify-between items-center">
-                                            <label className="text-xs font-medium text-slate-700" title="拼豆必备，不瞎眼">消除孤立噪点 <span className="text-[8px] bg-amber-100 text-amber-600 px-1 py-0.5 rounded ml-0.5">必开</span></label>
-                                            <button onClick={() => setDespeckle(!despeckle)} className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${despeckle ? 'bg-indigo-500' : 'bg-slate-300'}`}><span className={`inline-block h-2.5 w-2.5 transform rounded-full bg-white transition-transform ${despeckle ? 'translate-x-4' : 'translate-x-0.5'}`} /></button>
-                                        </div>
-                                        <div className="flex justify-between items-center">
-                                            <label className="text-xs font-medium text-slate-700">自动去除纯色背景</label>
+                                            <label className="text-xs font-medium text-slate-700">自动去除边缘纯色背景</label>
                                             <button onClick={() => setAutoRemoveBg(!autoRemoveBg)} className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${autoRemoveBg ? 'bg-indigo-500' : 'bg-slate-300'}`}><span className={`inline-block h-2.5 w-2.5 transform rounded-full bg-white transition-transform ${autoRemoveBg ? 'translate-x-4' : 'translate-x-0.5'}`} /></button>
                                         </div>
                                     </div>

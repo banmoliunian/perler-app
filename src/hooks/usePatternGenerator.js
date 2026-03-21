@@ -1,67 +1,64 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { MARD_PALETTE } from '../constants/colors';
-import { rgbToLab, colorDistanceLab, PALETTE_WITH_LAB } from '../utils/colorUtils';
+import { rgbToLab, colorDistanceCIEDE2000, extractPaletteKMeans, PALETTE_WITH_LAB } from '../utils/colorUtils';
 
 export const usePatternGenerator = () => {
-  // ================= 1. 核心图像与画布状态 =================
   const [imageSrc, setImageSrc] = useState(null); 
   const originalImageRef = useRef(null); 
   const [patternGrid, setPatternGrid] = useState(null); 
   const [history, setHistory] = useState([]); 
   const [isProcessing, setIsProcessing] = useState(false); 
   
-  // ================= 2. 算法控制参数 =================
   const [beadWidth, setBeadWidth] = useState(52); 
   const [activePreset, setActivePreset] = useState('cartoon'); 
-  const [colorLimit, setColorLimit] = useState(25); 
-  const [noiseThreshold, setNoiseThreshold] = useState(1.0); 
-  const [edgeEnhance, setEdgeEnhance] = useState(true); 
-  const [despeckle, setDespeckle] = useState(true); 
+  
+  const [colorLimit, setColorLimit] = useState(20); 
+  const [contrast, setContrast] = useState(1.3); 
+  const [saturation, setSaturation] = useState(1.4); 
   const [ditherMode, setDitherMode] = useState('none'); 
+  
+  // === 🚀 新增：智能降采样的“线稿保护阈值” (默认 15%) ===
+  // 即：只要网格里有 15% 的像素是黑线，这颗拼豆就强制变成黑色
+  const [lineThreshold, setLineThreshold] = useState(15); 
+  
   const [autoRemoveBg, setAutoRemoveBg] = useState(true); 
   const [excludedColors, setExcludedColors] = useState([]); 
-
-  // ================= 3. 统计状态 =================
   const [beadStats, setBeadStats] = useState({ width: 0, height: 0, total: 0 }); 
   const [colorStats, setColorStats] = useState([]); 
 
-  // ================= 4. 重点新增：超级画板(精细编辑) 专属独立状态 =================
   const [editGrid, setEditGrid] = useState([]);
   const [editHistory, setEditHistory] = useState([]);
   const [editHistoryIndex, setEditHistoryIndex] = useState(-1);
   const [zoomResetTrigger, setZoomResetTrigger] = useState(0);
 
-  // 处理预设点击
   const handlePresetClick = useCallback((preset) => {
     setActivePreset(preset);
     if (preset === 'cartoon') {
-      setEdgeEnhance(true); setColorLimit(25); setNoiseThreshold(1.5); setDespeckle(true); setDitherMode('none');
+      // 动漫：高对比饱和，众数投票+线稿保护，无抖动
+      setContrast(1.3); setSaturation(1.4); setColorLimit(20); setDitherMode('none'); setLineThreshold(15);
     } else if (preset === 'realistic') {
-      setEdgeEnhance(false); setColorLimit(60); setNoiseThreshold(0); setDespeckle(false); setDitherMode('atkinson');
+      // 写实：平均值池化（自然过渡），高颜色上限，开启抖动
+      setContrast(1.0); setSaturation(1.0); setColorLimit(60); setDitherMode('atkinson'); setLineThreshold(100); // 100代表不触发黑线保护
     } else if (preset === 'minimal') {
-      setEdgeEnhance(true); setColorLimit(12); setNoiseThreshold(3.0); setDespeckle(true); setDitherMode('none');
+      setContrast(1.5); setSaturation(1.6); setColorLimit(12); setDitherMode('none'); setLineThreshold(25);
     }
   }, []);
 
   useEffect(() => {
     if (activePreset !== 'custom') {
-      const isCartoon = edgeEnhance === true && colorLimit === 25 && noiseThreshold === 1.5 && despeckle === true && ditherMode === 'none';
-      const isRealistic = edgeEnhance === false && colorLimit === 60 && noiseThreshold === 0 && despeckle === false && ditherMode === 'atkinson';
-      const isMinimal = edgeEnhance === true && colorLimit === 12 && noiseThreshold === 3.0 && despeckle === true && ditherMode === 'none';
+      const isCartoon = contrast === 1.3 && saturation === 1.4 && colorLimit === 20 && ditherMode === 'none' && lineThreshold === 15;
+      const isRealistic = contrast === 1.0 && saturation === 1.0 && colorLimit === 60 && ditherMode === 'atkinson' && lineThreshold === 100;
+      const isMinimal = contrast === 1.5 && saturation === 1.6 && colorLimit === 12 && ditherMode === 'none' && lineThreshold === 25;
       if (!isCartoon && !isRealistic && !isMinimal) setActivePreset('custom');
     }
-  }, [edgeEnhance, colorLimit, noiseThreshold, despeckle, ditherMode, activePreset]);
+  }, [contrast, saturation, colorLimit, ditherMode, lineThreshold, activePreset]);
 
   const applyNewImage = useCallback((dataUrl) => {
     const img = new Image();
-    img.onload = () => { 
-      originalImageRef.current = img; 
-      setImageSrc(dataUrl); 
-    }; 
+    img.onload = () => { originalImageRef.current = img; setImageSrc(dataUrl); }; 
     img.src = dataUrl;
   }, []);
 
-  // ================= 5. 核心转换算法 (生成图纸) =================
   const generatePattern = useCallback(() => {
     if (!originalImageRef.current) return;
     setIsProcessing(true);
@@ -71,56 +68,86 @@ export const usePatternGenerator = () => {
       const ratio = img.height / img.width;
       const beadHeight = Math.round(beadWidth * ratio);
       
+      // Step 1: 原图滤镜增强（不开辟小Canvas，直接在原分辨率下处理）
       const hrCanvas = document.createElement('canvas');
-      hrCanvas.width = img.width;
-      hrCanvas.height = img.height;
+      hrCanvas.width = img.width; hrCanvas.height = img.height;
       const hrCtx = hrCanvas.getContext('2d', { willReadFrequently: true });
-      hrCtx.imageSmoothingEnabled = true; 
-      
-      if (edgeEnhance) { hrCtx.filter = 'contrast(130%) saturate(120%)'; }
+      hrCtx.filter = `contrast(${contrast}) saturate(${saturation})`;
       hrCtx.drawImage(img, 0, 0);
-      hrCtx.filter = 'none';
-      
+
       const hrData = hrCtx.getImageData(0, 0, img.width, img.height).data;
       const blockW = img.width / beadWidth;
       const blockH = img.height / beadHeight;
 
       const rawGrid = [];
-      let totalValidPixels = 0;
-      const initialColorCounts = {};
-
+      const allValidLabColors = []; 
       const basePalette = PALETTE_WITH_LAB.filter(c => !excludedColors.includes(c.id));
       if (basePalette.length === 0) basePalette.push(PALETTE_WITH_LAB[0]);
 
+      const thresholdRatio = lineThreshold / 100;
+
+      // === 🚀 Step 2: 核心重构 - 智能网格降采样 (Smart Nearest-Neighbor) 🚀 ===
       for(let y=0; y<beadHeight; y++) {
         let row = [];
         for(let x=0; x<beadWidth; x++) {
-          let startX = Math.floor(x * blockW);
-          let startY = Math.floor(y * blockH);
-          let endX = Math.floor((x+1) * blockW);
-          let endY = Math.floor((y+1) * blockH);
-          let r=0, g=0, b=0, a=0, count=0;
+          const startX = Math.floor(x * blockW), startY = Math.floor(y * blockH);
+          const endX = Math.floor((x+1) * blockW), endY = Math.floor((y+1) * blockH);
           
+          let rSum = 0, gSum = 0, bSum = 0, validCount = 0;
+          let darkR = 0, darkG = 0, darkB = 0, darkCount = 0;
+          const colorVotes = new Map(); // 用于众数投票
+
           for(let py=startY; py<endY; py++) {
             for(let px=startX; px<endX; px++) {
-              let idx = (py * img.width + px) * 4;
-              r += hrData[idx]; g+= hrData[idx+1]; b+= hrData[idx+2]; a+= hrData[idx+3];
-              count++;
+              const idx = (py * img.width + px) * 4;
+              const pr = hrData[idx], pg = hrData[idx+1], pb = hrData[idx+2], pa = hrData[idx+3];
+              
+              if (pa < 50) continue; // 剔除透明像素
+              validCount++;
+              rSum += pr; gSum += pg; bSum += pb;
+              
+              // 判断是否为黑线/暗色 (Luma < 60)
+              const luma = 0.299 * pr + 0.587 * pg + 0.114 * pb;
+              if (luma < 60) {
+                  darkR += pr; darkG += pg; darkB += pb;
+                  darkCount++;
+              }
+
+              // 为众数投票收集颜色（取RGB高5位进行量化，将相近的颜色归为一票，避免噪点干扰）
+              const qR = pr & 0xF8, qG = pg & 0xF8, qB = pb & 0xF8;
+              const key = (qR << 16) | (qG << 8) | qB;
+              if (!colorVotes.has(key)) colorVotes.set(key, { r: 0, g: 0, b: 0, count: 0 });
+              const bucket = colorVotes.get(key);
+              bucket.r += pr; bucket.g += pg; bucket.b += pb; bucket.count++;
             }
           }
           
-          if(count > 0 && (a/count) >= 50) {
-            r/=count; g/=count; b/=count;
-            totalValidPixels++;
-            
-            const currentLab = rgbToLab([r, g, b]);
-            let minDistance = Infinity; let closestColor = basePalette[0];
-            for (let color of basePalette) {
-              const dist = colorDistanceLab(currentLab, color.lab);
-              if (dist < minDistance) { minDistance = dist; closestColor = color; }
+          if(validCount > 0) {
+            let finalR, finalG, finalB;
+
+            if (ditherMode === 'none') {
+                // 【动漫平涂模式】: 触发智能最近邻
+                if (darkCount / validCount >= thresholdRatio) {
+                    // 1. 线稿保护：格子内黑线占比达标，直接强制变为黑线颜色！
+                    finalR = darkR / darkCount; finalG = darkG / darkCount; finalB = darkB / darkCount;
+                } else {
+                    // 2. 多数表决：找出格子里占比最大的色块（众数），拒绝颜色平均化产生的脏边！
+                    let maxCount = -1; let winningBucket = null;
+                    for (let bucket of colorVotes.values()) {
+                        if (bucket.count > maxCount) { maxCount = bucket.count; winningBucket = bucket; }
+                    }
+                    finalR = winningBucket.r / winningBucket.count;
+                    finalG = winningBucket.g / winningBucket.count;
+                    finalB = winningBucket.b / winningBucket.count;
+                }
+            } else {
+                // 【写实照片模式】: 回归传统的平均值池化，保证光影的柔和过渡
+                finalR = rSum / validCount; finalG = gSum / validCount; finalB = bSum / validCount;
             }
-            row.push({ rawRGB: [r,g,b], mapped: closestColor });
-            initialColorCounts[closestColor.id] = (initialColorCounts[closestColor.id] || 0) + 1;
+
+            const currentLab = rgbToLab([finalR, finalG, finalB]);
+            allValidLabColors.push(currentLab);
+            row.push({ rawRGB: [finalR, finalG, finalB], lab: currentLab });
           } else {
             row.push(null);
           }
@@ -128,37 +155,58 @@ export const usePatternGenerator = () => {
         rawGrid.push(row);
       }
 
+      // Step 3: K-Means 聚类 (此时得到的色板将极其纯净，毫无过渡脏色)
+      let restrictedPalette = basePalette;
+      if (colorLimit > 0 && allValidLabColors.length > 0) {
+          const targetK = Math.min(colorLimit, allValidLabColors.length);
+          const centroidsLab = extractPaletteKMeans(allValidLabColors, targetK, 15); 
+          
+          const allowedIds = new Set();
+          allowedIds.add('H1'); allowedIds.add('H7'); 
+          
+          centroidsLab.forEach(centroid => {
+              let minDistance = Infinity; let closestColor = basePalette[0];
+              for (let color of basePalette) {
+                  const dist = colorDistanceCIEDE2000(centroid, color.lab);
+                  if (dist < minDistance) { minDistance = dist; closestColor = color; }
+              }
+              allowedIds.add(closestColor.id);
+          });
+          restrictedPalette = basePalette.filter(c => allowedIds.has(c.id));
+      }
+
+      // Step 4: 自动去背
       if (autoRemoveBg && rawGrid[0] && rawGrid[0][0]) {
-        const bgId = rawGrid[0][0].mapped.id;
+        const bgLab = rawGrid[0][0].lab;
+        let minDist = Infinity; let bgMapped = restrictedPalette[0];
+        for (let c of restrictedPalette) {
+            const d = colorDistanceCIEDE2000(bgLab, c.lab);
+            if (d < minDist) { minDist = d; bgMapped = c; }
+        }
+        const bgId = bgMapped.id;
+
         const stack = [[0, 0], [beadWidth-1, 0], [0, beadHeight-1], [beadWidth-1, beadHeight-1]];
         while(stack.length > 0) {
           const [cx, cy] = stack.pop();
-          if (rawGrid[cy][cx] && rawGrid[cy][cx].mapped.id === bgId) {
-            rawGrid[cy][cx] = null;
-            if (cx + 1 < beadWidth) stack.push([cx + 1, cy]);
-            if (cx - 1 >= 0) stack.push([cx - 1, cy]);
-            if (cy + 1 < beadHeight) stack.push([cx, cy + 1]);
-            if (cy - 1 >= 0) stack.push([cx, cy - 1]);
+          if (rawGrid[cy][cx]) {
+              const currentLab = rawGrid[cy][cx].lab;
+              let mDist = Infinity; let cMapped = restrictedPalette[0];
+              for (let c of restrictedPalette) {
+                  const d = colorDistanceCIEDE2000(currentLab, c.lab);
+                  if (d < mDist) { mDist = d; cMapped = c; }
+              }
+              if (cMapped.id === bgId) {
+                  rawGrid[cy][cx] = null;
+                  if (cx + 1 < beadWidth) stack.push([cx + 1, cy]);
+                  if (cx - 1 >= 0) stack.push([cx - 1, cy]);
+                  if (cy + 1 < beadHeight) stack.push([cx, cy + 1]);
+                  if (cy - 1 >= 0) stack.push([cx, cy - 1]);
+              }
           }
         }
       }
 
-      let restrictedPalette = basePalette;
-      if (colorLimit > 0 || noiseThreshold > 0) {
-        const minPixelCount = totalValidPixels * (noiseThreshold / 100);
-        const sortedColors = Object.entries(initialColorCounts).sort((a, b) => b[1] - a[1]);
-        const allowedIds = new Set();
-        let currentCount = 0;
-        for (const [cId, count] of sortedColors) {
-          if (colorLimit > 0 && currentCount >= colorLimit) break;
-          if (count < minPixelCount && cId !== 'H1' && cId !== 'H7') continue;
-          allowedIds.add(cId);
-          currentCount++;
-        }
-        if (allowedIds.size === 0 && sortedColors.length > 0) allowedIds.add(sortedColors[0][0]);
-        restrictedPalette = basePalette.filter(c => allowedIds.has(c.id));
-      }
-
+      // Step 5: 常规精准映射 (无需任何引力魔法了)
       const finalGrid = [];
       const errorGrid = Array(beadHeight).fill(0).map(() => Array(beadWidth).fill(0).map(() => [0,0,0]));
 
@@ -171,25 +219,22 @@ export const usePatternGenerator = () => {
           let r = cell.rawRGB[0] + errorGrid[y][x][0];
           let g = cell.rawRGB[1] + errorGrid[y][x][1];
           let b = cell.rawRGB[2] + errorGrid[y][x][2];
-
-          let finalColor = cell.mapped;
-          if (!restrictedPalette.find(c => c.id === finalColor.id)) {
-            const currentLab = rgbToLab([r, g, b]);
-            let minDistance = Infinity; finalColor = restrictedPalette[0];
-            for (let color of restrictedPalette) {
-              const dist = colorDistanceLab(currentLab, color.lab);
-              if (dist < minDistance) { minDistance = dist; finalColor = color; }
-            }
+          
+          const currentLab = rgbToLab([r, g, b]);
+          
+          let minDistance = Infinity; let finalColor = restrictedPalette[0];
+          for (let color of restrictedPalette) {
+            let dist = colorDistanceCIEDE2000(currentLab, color.lab);
+            if (dist < minDistance) { minDistance = dist; finalColor = color; }
           }
           
           row.push(finalColor);
+
           if (ditherMode === 'atkinson') {
             const errR = r - finalColor.rgb[0], errG = g - finalColor.rgb[1], errB = b - finalColor.rgb[2];
             const distribute = (ox, oy) => {
               if (ox >= 0 && ox < beadWidth && oy >= 0 && oy < beadHeight) {
-                errorGrid[oy][ox][0] += errR * 0.125;
-                errorGrid[oy][ox][1] += errG * 0.125;
-                errorGrid[oy][ox][2] += errB * 0.125;
+                errorGrid[oy][ox][0] += errR * 0.125; errorGrid[oy][ox][1] += errG * 0.125; errorGrid[oy][ox][2] += errB * 0.125;
               }
             };
             distribute(x + 1, y); distribute(x + 2, y); distribute(x - 1, y + 1); 
@@ -199,58 +244,23 @@ export const usePatternGenerator = () => {
         finalGrid.push(row);
       }
 
-      if (despeckle) {
-        for (let pass = 0; pass < 2; pass++) {
-          const tempGrid = finalGrid.map(row => [...row]);
-          for (let y = 0; y < beadHeight; y++) {
-            for (let x = 0; x < beadWidth; x++) {
-              const current = tempGrid[y][x];
-              if (!current) continue;
-              
-              const counts = {}; let maxCount = 0; let maxColor = null; let sameColorCount = 0;
-              for (let dy = -1; dy <= 1; dy++) {
-                for (let dx = -1; dx <= 1; dx++) {
-                  if (dx === 0 && dy === 0) continue;
-                  const ny = y + dy, nx = x + dx;
-                  if (ny >= 0 && ny < beadHeight && nx >= 0 && nx < beadWidth) {
-                    const neighbor = tempGrid[ny][nx];
-                    if (neighbor) {
-                      if (neighbor.id === current.id) sameColorCount++;
-                      counts[neighbor.id] = (counts[neighbor.id] || 0) + 1;
-                      if (counts[neighbor.id] > maxCount) {
-                        maxCount = counts[neighbor.id]; maxColor = neighbor;
-                      }
-                    }
-                  }
-                }
-              }
-              if (sameColorCount <= 1 && maxColor && maxCount >= 3) {
-                finalGrid[y][x] = maxColor;
-              }
-            }
-          }
-        }
-      }
-
       setPatternGrid(finalGrid);
       setHistory([finalGrid]);
       setIsProcessing(false);
       
     }, 50);
-  }, [beadWidth, autoRemoveBg, colorLimit, noiseThreshold, edgeEnhance, despeckle, ditherMode, excludedColors]);
+  }, [beadWidth, autoRemoveBg, colorLimit, contrast, saturation, ditherMode, lineThreshold, excludedColors]);
 
   useEffect(() => {
     if (imageSrc) { generatePattern(); }
-  }, [imageSrc, beadWidth, autoRemoveBg, colorLimit, noiseThreshold, edgeEnhance, despeckle, ditherMode, excludedColors, generatePattern]);
+  }, [imageSrc, beadWidth, autoRemoveBg, colorLimit, contrast, saturation, ditherMode, lineThreshold, excludedColors, generatePattern]);
 
   useEffect(() => {
     if (!patternGrid || patternGrid.length === 0) return;
-    
     const bHeight = patternGrid.length;
     const bWidth = patternGrid[0].length;
     let totalBeads = 0;
     const colorUsage = {};
-
     patternGrid.forEach(row => {
       row.forEach(color => {
         if (color) {
@@ -260,7 +270,6 @@ export const usePatternGenerator = () => {
         }
       });
     });
-
     const statsArray = Object.values(colorUsage).sort((a, b) => b.count - a.count);
     setColorStats(statsArray);
     setBeadStats({ width: bWidth, height: bHeight, total: totalBeads });
@@ -269,18 +278,14 @@ export const usePatternGenerator = () => {
   const applyGlobalColorReplace = useCallback((replaceFromId, replaceToId, showToast) => {
     if (!patternGrid) return showToast("⚠️ 请先生成图纸");
     if (!replaceFromId || !replaceToId) return showToast("⚠️ 请选择原色号和新色号");
-
     const targetColor = MARD_PALETTE.find(c => c.id === replaceToId);
-    if (!targetColor) return showToast(`⚠️ 找不到目标色号: ${replaceToId}，请核对`);
-
+    if (!targetColor) return showToast(`⚠️ 找不到目标色号: ${replaceToId}`);
     let count = 0;
     const newGrid = patternGrid.map(row => row.map(cell => {
       if (cell && cell.id === replaceFromId) { count++; return targetColor; }
       return cell;
     }));
-
     if (count === 0) return showToast(`⚠️ 图纸中没有找到色号 ${replaceFromId}`);
-
     setHistory(prev => [...prev, newGrid].slice(-20)); 
     setPatternGrid(newGrid);
     showToast(`✨ 成功将 ${count} 个 ${replaceFromId} 替换为 ${replaceToId}`);
@@ -295,9 +300,7 @@ export const usePatternGenerator = () => {
     }
   }, [history]);
 
-  // ================= 6. 超级画板专属 (精细编辑) 方法 =================
   const triggerZoomReset = useCallback(() => setZoomResetTrigger(prev => prev + 1), []);
-
   const pushEditHistory = useCallback((newGrid) => {
     setEditHistory(prev => {
         const newHistory = prev.slice(0, editHistoryIndex + 1);
@@ -344,12 +347,8 @@ export const usePatternGenerator = () => {
         for (let [dx, dy] of dirs) {
             const nx = cx + dx; const ny = cy + dy;
             if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
-                if (!visited[ny * w + nx]) {
-                    const neighborColor = newGrid[ny][nx];
-                    const neighborId = neighborColor ? neighborColor.id : null;
-                    if (neighborId === originId) {
-                        visited[ny * w + nx] = 1; queue.push([nx, ny]);
-                    }
+                if (!visited[ny * w + nx] && (newGrid[ny][nx] ? newGrid[ny][nx].id : null) === originId) {
+                    visited[ny * w + nx] = 1; queue.push([nx, ny]);
                 }
             }
         }
@@ -359,11 +358,9 @@ export const usePatternGenerator = () => {
 
   const applyStroke = useCallback((targetColorObj) => {
     if (!editGrid || editGrid.length === 0 || !targetColorObj) return;
-    const h = editGrid.length;
-    const w = editGrid[0].length;
+    const h = editGrid.length; const w = editGrid[0].length;
     let hasChanges = false;
     const newGrid = editGrid.map(row => [...row]);
-
     for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
             if (editGrid[y][x] === null) {
@@ -372,53 +369,29 @@ export const usePatternGenerator = () => {
                     for (let dx = -1; dx <= 1; dx++) {
                         if (dx === 0 && dy === 0) continue;
                         const ny = y + dy, nx = x + dx;
-                        if (ny >= 0 && ny < h && nx >= 0 && nx < w) {
-                            if (editGrid[ny][nx] !== null) {
-                                hasColoredNeighbor = true;
-                                break;
-                            }
+                        if (ny >= 0 && ny < h && nx >= 0 && nx < w && editGrid[ny][nx] !== null) {
+                            hasColoredNeighbor = true; break;
                         }
                     }
                     if (hasColoredNeighbor) break;
                 }
-                if (hasColoredNeighbor) {
-                    newGrid[y][x] = targetColorObj;
-                    hasChanges = true;
-                }
+                if (hasColoredNeighbor) { newGrid[y][x] = targetColorObj; hasChanges = true; }
             }
         }
     }
-    if (hasChanges) {
-        setEditGrid(newGrid);
-        pushEditHistory(newGrid);
-    }
+    if (hasChanges) { setEditGrid(newGrid); pushEditHistory(newGrid); }
   }, [editGrid, pushEditHistory]);
 
-  // ================= 7. 统一返回暴露 =================
   return {
-    imageSrc, patternGrid, setPatternGrid,
-    history, setHistory,
-    isProcessing, beadStats, colorStats,
-    
-    beadWidth, setBeadWidth,
-    activePreset,
-    colorLimit, setColorLimit,
-    noiseThreshold, setNoiseThreshold,
-    edgeEnhance, setEdgeEnhance,
-    despeckle, setDespeckle,
+    imageSrc, patternGrid, setPatternGrid, history, setHistory,
+    isProcessing, beadStats, colorStats, beadWidth, setBeadWidth,
+    activePreset, colorLimit, setColorLimit, 
+    contrast, setContrast, saturation, setSaturation, 
     ditherMode, setDitherMode,
-    autoRemoveBg, setAutoRemoveBg,
-    excludedColors, setExcludedColors,
-    
-    applyNewImage, handlePresetClick,
-    applyGlobalColorReplace, undo, generatePattern,
-
-    // 以下全部都是超级画板所需的专属变量与方法
-    editGrid, setEditGrid,
-    editHistory, setEditHistory,
-    editHistoryIndex, setEditHistoryIndex,
-    pushEditHistory, undoEdit, redoEdit,
-    fillEditArea, applyStroke,
-    zoomResetTrigger, triggerZoomReset
+    lineThreshold, setLineThreshold, // === 暴露线稿保护拉杆 ===
+    autoRemoveBg, setAutoRemoveBg, excludedColors, setExcludedColors,
+    applyNewImage, handlePresetClick, applyGlobalColorReplace, undo, generatePattern,
+    editGrid, setEditGrid, editHistory, setEditHistory, editHistoryIndex, setEditHistoryIndex,
+    pushEditHistory, undoEdit, redoEdit, fillEditArea, applyStroke, zoomResetTrigger, triggerZoomReset
   };
 };
