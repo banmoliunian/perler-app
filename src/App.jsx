@@ -18,7 +18,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('generator');
   // === 新增：全局 Tab 拦截器 ===
   const [tabInterceptor, setTabInterceptor] = useState(null);
-  
+
   const [toastMsg, setToastMsg] = useState('');
   const [dialog, setDialog] = useState(null);
 
@@ -56,11 +56,11 @@ export default function App() {
       };
       reader.readAsDataURL(file);
     }
-    e.target.value = null; 
+    e.target.value = null;
   };
 
-  const [colorPickerConfig, setColorPickerConfig] = useState({ 
-    isOpen: false, mode: 'exclude', searchQuery: '', tempSelectedColors: [], callback: null 
+  const [colorPickerConfig, setColorPickerConfig] = useState({
+    isOpen: false, mode: 'exclude', searchQuery: '', tempSelectedColors: [], callback: null
   });
 
   const openColorPicker = (mode, callback = null) => {
@@ -107,22 +107,30 @@ export default function App() {
     );
   }
 
+  // === 新增：统一管理导航配置 (区分全称和移动端简称) ===
+  const NAV_TABS = [
+    { id: 'generator', icon: LayoutGrid, label: '图纸生成与画板', shortLabel: '图纸' },
+    { id: 'diy', icon: Brush, label: 'DIY 自由画板', shortLabel: '画板' },
+    { id: 'journal', icon: BookHeart, label: '拼豆创作日记', shortLabel: '日记' },
+    { id: 'inventory', icon: PackageSearch, label: '云端库存大厅', shortLabel: '库存' }
+  ];
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
       <Toast message={toastMsg} />
-      
+
       {/* 引入支持自定义按钮的通用弹窗 */}
-      <ConfirmDialog 
-        isOpen={!!dialog} 
-        message={dialog?.message} 
-        onConfirm={dialog?.onConfirm} 
+      <ConfirmDialog
+        isOpen={!!dialog}
+        message={dialog?.message}
+        onConfirm={dialog?.onConfirm}
         onCancel={() => setDialog(null)}
-        customButtons={dialog?.customButtons} 
+        customButtons={dialog?.customButtons}
       />
 
       <header className="bg-white border-b border-slate-200 sticky top-0 z-[100] shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
+          <div className="flex justify-between items-center h-14 md:h-16">
             <div className="flex items-center">
               <Sparkles className="w-6 h-6 md:w-8 md:h-8 text-indigo-600 mr-2 md:mr-3" />
               <h1 className="text-lg md:text-xl font-black text-slate-800 tracking-tight">半墨の工作台</h1>
@@ -135,23 +143,18 @@ export default function App() {
             </div>
           </div>
         </div>
-        
-        <div className="bg-slate-100/50 border-t border-slate-200 px-2 md:px-0">
-          <div className="max-w-7xl mx-auto flex overflow-x-auto scrollbar-none space-x-1 md:space-x-4 p-2 md:px-6">
-            {[
-              { id: 'generator', icon: LayoutGrid, label: '图纸生成与画板' },
-              { id: 'diy', icon: Brush, label: 'DIY 自由画板' },
-              { id: 'journal', icon: BookHeart, label: '拼豆创作日记' },
-              { id: 'inventory', icon: PackageSearch, label: '云端库存大厅' }
-            ].map(tab => (
+
+        {/* --- 桌面端：顶部导航栏 (移动端隐藏) --- */}
+        <div className="hidden md:block bg-slate-100/50 border-t border-slate-200 px-2 md:px-0">
+          <div className="max-w-7xl mx-auto flex space-x-4 p-2 px-6">
+            {NAV_TABS.map(tab => (
               <button
                 key={tab.id}
                 onClick={() => handleTabChange(tab.id)}
-                className={`flex items-center px-4 md:px-5 py-2.5 rounded-xl font-bold text-sm transition-all whitespace-nowrap ${
-                  activeTab === tab.id 
-                    ? 'bg-white text-indigo-600 shadow-sm border border-slate-200' 
+                className={`flex items-center px-5 py-2.5 rounded-xl font-bold text-sm transition-all whitespace-nowrap ${activeTab === tab.id
+                    ? 'bg-white text-indigo-600 shadow-sm border border-slate-200'
                     : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/50'
-                }`}
+                  }`}
               >
                 <tab.icon className={`w-4 h-4 mr-2 ${activeTab === tab.id ? 'text-indigo-500' : 'text-slate-400'}`} />
                 {tab.label}
@@ -161,23 +164,23 @@ export default function App() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl mx-auto w-full p-4 sm:p-6 lg:p-8 relative">
+      {/* 注意：移动端增加了 pb-20 (底部内边距)，防止内容被底部的悬浮导航栏遮挡 */}
+      <main className="flex-1 max-w-7xl mx-auto w-full p-4 sm:p-6 lg:p-8 relative pb-20 md:pb-8">
         {activeTab === 'generator' && (
-          <GeneratorTab 
+          <GeneratorTab
             generatorHook={generatorHook}
             onUploadImage={handleImageUpload}
             onOpenCrop={() => setShowCropper(true)}
             onExport={() => {
-                showToast("⏳ 正在准备高清图纸...");
-                setTimeout(() => showToast("✨ 下载已触发！"), 1000);
+              showToast("⏳ 正在准备高清图纸...");
+              setTimeout(() => showToast("✨ 下载已触发！"), 1000);
             }}
             openColorPicker={openColorPicker}
           />
         )}
 
-        {/* 注入 setTabInterceptor 让画板可以拦截跳转 */}
         {activeTab === 'diy' && (
-          <DiyTab 
+          <DiyTab
             showToast={showToast}
             setDialog={setDialog}
             openColorPicker={openColorPicker}
@@ -186,7 +189,7 @@ export default function App() {
         )}
 
         {activeTab === 'journal' && (
-          <JournalTab 
+          <JournalTab
             supabase={supabaseHook.supabase}
             roomKey={supabaseHook.roomKey}
             journalEntries={supabaseHook.journalEntries}
@@ -197,7 +200,7 @@ export default function App() {
         )}
 
         {activeTab === 'inventory' && (
-          <InventoryTab 
+          <InventoryTab
             inventory={supabaseHook.inventory}
             inventoryLogs={supabaseHook.inventoryLogs}
             syncInventoryData={supabaseHook.syncInventoryData}
@@ -211,13 +214,39 @@ export default function App() {
         )}
       </main>
 
+      {/* --- 移动端：专属底部悬浮导航栏 (桌面端隐藏) --- */}
+      <nav
+        className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-[100] flex justify-around items-center shadow-[0_-10px_20px_rgba(0,0,0,0.04)] px-1 pt-1.5"
+        // 核心细节：完美适配 iPhone 底部的小黑条安全区
+        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 8px)' }}
+      >
+        {NAV_TABS.map(tab => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => handleTabChange(tab.id)}
+              className="flex flex-col items-center justify-center flex-1 py-1 transition-all"
+            >
+              <div className={`p-1.5 rounded-full mb-0.5 transition-all duration-300 ${isActive ? 'bg-indigo-100 scale-110' : ''}`}>
+                <tab.icon className={`w-5 h-5 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`} />
+              </div>
+              <span className={`text-[10px] font-bold ${isActive ? 'text-indigo-600' : 'text-slate-500'}`}>
+                {tab.shortLabel}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* 弹窗组件保持在最外层即可 */}
       {showCropper && cropperSrc && (
-        <ImageCropper 
-          src={cropperSrc} 
+        <ImageCropper
+          src={cropperSrc}
           onCrop={(croppedDataUrl) => {
             generatorHook.applyNewImage(croppedDataUrl);
             setShowCropper(false);
-          }} 
+          }}
           onCancel={() => setShowCropper(false)}
           showToast={showToast}
           removebgKey={supabaseHook.apiKeys.removebg}
@@ -225,11 +254,11 @@ export default function App() {
         />
       )}
 
-      <ColorPickerModal 
+      <ColorPickerModal
         config={colorPickerConfig}
         onClose={closeColorPicker}
         searchQuery={colorPickerConfig.searchQuery}
-        onSearchChange={(q) => setColorPickerConfig(prev => ({...prev, searchQuery: q}))}
+        onSearchChange={(q) => setColorPickerConfig(prev => ({ ...prev, searchQuery: q }))}
         tempSelectedColors={colorPickerConfig.tempSelectedColors}
         colorStats={generatorHook.colorStats}
         onColorClick={handleColorClick}
