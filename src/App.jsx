@@ -1,24 +1,24 @@
 import React, { useState, useCallback } from 'react';
-import { LogOut, LayoutGrid, BookHeart, PackageSearch, PaintBucket, Sparkles } from 'lucide-react';
+import { LogOut, LayoutGrid, BookHeart, PackageSearch, PaintBucket, Sparkles, Brush } from 'lucide-react';
 
-// 1. 引入自定义 Hooks
 import { useSupabase } from './hooks/useSupabase';
 import { usePatternGenerator } from './hooks/usePatternGenerator';
 
-// 2. 引入全局公用组件
 import Toast from './components/common/Toast';
 import ConfirmDialog from './components/common/ConfirmDialog';
 import ImageCropper from './components/common/ImageCropper';
 import ColorPickerModal from './components/common/ColorPickerModal';
 
-// 3. 引入业务模块 Tabs
 import GeneratorTab from './features/Generator/GeneratorTab';
 import JournalTab from './features/Journal/JournalTab';
 import InventoryTab from './features/Inventory/InventoryTab';
+import DiyTab from './features/DiyBoard/DiyTab';
 
 export default function App() {
-  // ================= 全局基础状态 =================
   const [activeTab, setActiveTab] = useState('generator');
+  // === 新增：全局 Tab 拦截器 ===
+  const [tabInterceptor, setTabInterceptor] = useState(null);
+  
   const [toastMsg, setToastMsg] = useState('');
   const [dialog, setDialog] = useState(null);
 
@@ -27,13 +27,24 @@ export default function App() {
     setTimeout(() => setToastMsg(''), 3000);
   }, []);
 
-  // ================= 核心 Hooks 初始化 =================
   const supabaseHook = useSupabase(showToast);
   const generatorHook = usePatternGenerator();
 
-  // ================= 图片上传与裁剪状态 =================
   const [showCropper, setShowCropper] = useState(false);
   const [cropperSrc, setCropperSrc] = useState(null);
+
+  // === 新增：处理带拦截逻辑的 Tab 切换 ===
+  const handleTabChange = (tabId) => {
+    if (activeTab === tabId) return;
+    if (tabInterceptor) {
+      tabInterceptor(tabId, () => {
+        setActiveTab(tabId);
+        setTabInterceptor(null); // 切换成功后清空拦截器
+      });
+    } else {
+      setActiveTab(tabId);
+    }
+  };
 
   const handleImageUpload = (e) => {
     const file = e.target.files[0];
@@ -48,16 +59,13 @@ export default function App() {
     e.target.value = null; 
   };
 
-  // ================= 全局色卡选择器状态 =================
   const [colorPickerConfig, setColorPickerConfig] = useState({ 
     isOpen: false, mode: 'exclude', searchQuery: '', tempSelectedColors: [], callback: null 
   });
 
   const openColorPicker = (mode, callback = null) => {
     setColorPickerConfig({
-      isOpen: true,
-      mode,
-      searchQuery: '',
+      isOpen: true, mode, searchQuery: '',
       tempSelectedColors: mode === 'exclude' ? [...generatorHook.excludedColors] : [],
       callback
     });
@@ -78,11 +86,9 @@ export default function App() {
     }
   };
 
-  // ================= 【修复点】：登录表单状态移至最顶层 =================
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  // ================= 登录鉴权视图 =================
   if (!supabaseHook.roomKey) {
     return (
       <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
@@ -101,16 +107,17 @@ export default function App() {
     );
   }
 
-  // ================= 主应用视图 =================
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
       <Toast message={toastMsg} />
       
+      {/* 引入支持自定义按钮的通用弹窗 */}
       <ConfirmDialog 
         isOpen={!!dialog} 
         message={dialog?.message} 
         onConfirm={dialog?.onConfirm} 
-        onCancel={() => setDialog(null)} 
+        onCancel={() => setDialog(null)}
+        customButtons={dialog?.customButtons} 
       />
 
       <header className="bg-white border-b border-slate-200 sticky top-0 z-[100] shadow-sm">
@@ -133,12 +140,13 @@ export default function App() {
           <div className="max-w-7xl mx-auto flex overflow-x-auto scrollbar-none space-x-1 md:space-x-4 p-2 md:px-6">
             {[
               { id: 'generator', icon: LayoutGrid, label: '图纸生成与画板' },
+              { id: 'diy', icon: Brush, label: 'DIY 自由画板' },
               { id: 'journal', icon: BookHeart, label: '拼豆创作日记' },
               { id: 'inventory', icon: PackageSearch, label: '云端库存大厅' }
             ].map(tab => (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => handleTabChange(tab.id)}
                 className={`flex items-center px-4 md:px-5 py-2.5 rounded-xl font-bold text-sm transition-all whitespace-nowrap ${
                   activeTab === tab.id 
                     ? 'bg-white text-indigo-600 shadow-sm border border-slate-200' 
@@ -164,6 +172,16 @@ export default function App() {
                 setTimeout(() => showToast("✨ 下载已触发！"), 1000);
             }}
             openColorPicker={openColorPicker}
+          />
+        )}
+
+        {/* 注入 setTabInterceptor 让画板可以拦截跳转 */}
+        {activeTab === 'diy' && (
+          <DiyTab 
+            showToast={showToast}
+            setDialog={setDialog}
+            openColorPicker={openColorPicker}
+            setTabInterceptor={setTabInterceptor}
           />
         )}
 
