@@ -25,6 +25,12 @@ export const usePatternGenerator = () => {
   const [beadStats, setBeadStats] = useState({ width: 0, height: 0, total: 0 }); 
   const [colorStats, setColorStats] = useState([]); 
 
+  // ================= 4. 重点新增：超级画板(精细编辑) 专属独立状态 =================
+  const [editGrid, setEditGrid] = useState([]);
+  const [editHistory, setEditHistory] = useState([]);
+  const [editHistoryIndex, setEditHistoryIndex] = useState(-1);
+  const [zoomResetTrigger, setZoomResetTrigger] = useState(0);
+
   // 处理预设点击
   const handlePresetClick = useCallback((preset) => {
     setActivePreset(preset);
@@ -37,7 +43,6 @@ export const usePatternGenerator = () => {
     }
   }, []);
 
-  // 监听手动修改，如果改了就变成 custom
   useEffect(() => {
     if (activePreset !== 'custom') {
       const isCartoon = edgeEnhance === true && colorLimit === 25 && noiseThreshold === 1.5 && despeckle === true && ditherMode === 'none';
@@ -47,7 +52,6 @@ export const usePatternGenerator = () => {
     }
   }, [edgeEnhance, colorLimit, noiseThreshold, despeckle, ditherMode, activePreset]);
 
-  // 设置新的裁剪图并初始化 originalImageRef
   const applyNewImage = useCallback((dataUrl) => {
     const img = new Image();
     img.onload = () => { 
@@ -57,18 +61,16 @@ export const usePatternGenerator = () => {
     img.src = dataUrl;
   }, []);
 
-  // ================= 4. 核心转换算法 (生成图纸) =================
+  // ================= 5. 核心转换算法 (生成图纸) =================
   const generatePattern = useCallback(() => {
     if (!originalImageRef.current) return;
     setIsProcessing(true);
     
-    // 使用 setTimeout 宏任务，让 React 优先渲染 Loading 动画
     setTimeout(() => {
       const img = originalImageRef.current;
       const ratio = img.height / img.width;
       const beadHeight = Math.round(beadWidth * ratio);
       
-      // 步骤 1：使用手动分块均值法 (Block Average) 提取像素
       const hrCanvas = document.createElement('canvas');
       hrCanvas.width = img.width;
       hrCanvas.height = img.height;
@@ -87,7 +89,6 @@ export const usePatternGenerator = () => {
       let totalValidPixels = 0;
       const initialColorCounts = {};
 
-      // 过滤掉被排除的色号
       const basePalette = PALETTE_WITH_LAB.filter(c => !excludedColors.includes(c.id));
       if (basePalette.length === 0) basePalette.push(PALETTE_WITH_LAB[0]);
 
@@ -127,7 +128,6 @@ export const usePatternGenerator = () => {
         rawGrid.push(row);
       }
 
-      // 步骤 2：自动背景移除 (Flood Fill 算法)
       if (autoRemoveBg && rawGrid[0] && rawGrid[0][0]) {
         const bgId = rawGrid[0][0].mapped.id;
         const stack = [[0, 0], [beadWidth-1, 0], [0, beadHeight-1], [beadWidth-1, beadHeight-1]];
@@ -143,7 +143,6 @@ export const usePatternGenerator = () => {
         }
       }
 
-      // 步骤 3：色彩量化 (聚类降噪)
       let restrictedPalette = basePalette;
       if (colorLimit > 0 || noiseThreshold > 0) {
         const minPixelCount = totalValidPixels * (noiseThreshold / 100);
@@ -152,7 +151,6 @@ export const usePatternGenerator = () => {
         let currentCount = 0;
         for (const [cId, count] of sortedColors) {
           if (colorLimit > 0 && currentCount >= colorLimit) break;
-          // 保留黑白色防止主体轮廓被破坏
           if (count < minPixelCount && cId !== 'H1' && cId !== 'H7') continue;
           allowedIds.add(cId);
           currentCount++;
@@ -161,7 +159,6 @@ export const usePatternGenerator = () => {
         restrictedPalette = basePalette.filter(c => allowedIds.has(c.id));
       }
 
-      // 步骤 4：二次映射与抖动 (Atkinson Dithering)
       const finalGrid = [];
       const errorGrid = Array(beadHeight).fill(0).map(() => Array(beadWidth).fill(0).map(() => [0,0,0]));
 
@@ -202,7 +199,6 @@ export const usePatternGenerator = () => {
         finalGrid.push(row);
       }
 
-      // 步骤 5：消除孤立杂色 (中值滤波)
       if (despeckle) {
         for (let pass = 0; pass < 2; pass++) {
           const tempGrid = finalGrid.map(row => [...row]);
@@ -243,12 +239,10 @@ export const usePatternGenerator = () => {
     }, 50);
   }, [beadWidth, autoRemoveBg, colorLimit, noiseThreshold, edgeEnhance, despeckle, ditherMode, excludedColors]);
 
-  // 当配置改变或有新图时，自动触发重算
   useEffect(() => {
     if (imageSrc) { generatePattern(); }
   }, [imageSrc, beadWidth, autoRemoveBg, colorLimit, noiseThreshold, edgeEnhance, despeckle, ditherMode, excludedColors, generatePattern]);
 
-  // 当图纸生成或被编辑时，计算统计数据
   useEffect(() => {
     if (!patternGrid || patternGrid.length === 0) return;
     
@@ -272,9 +266,6 @@ export const usePatternGenerator = () => {
     setBeadStats({ width: bWidth, height: bHeight, total: totalBeads });
   }, [patternGrid]);
 
-  // ================= 5. 编辑与操作方法 =================
-
-  // 等位全局替换
   const applyGlobalColorReplace = useCallback((replaceFromId, replaceToId, showToast) => {
     if (!patternGrid) return showToast("⚠️ 请先生成图纸");
     if (!replaceFromId || !replaceToId) return showToast("⚠️ 请选择原色号和新色号");
@@ -296,7 +287,6 @@ export const usePatternGenerator = () => {
     return true; 
   }, [patternGrid]);
 
-  // 撤销操作
   const undo = useCallback(() => {
     if (history.length > 1) {
       const newHistory = history.slice(0, -1);
@@ -305,11 +295,68 @@ export const usePatternGenerator = () => {
     }
   }, [history]);
 
-  // === 新增：复位视角触发器 ===
-  const [zoomResetTrigger, setZoomResetTrigger] = useState(0);
+  // ================= 6. 超级画板专属 (精细编辑) 方法 =================
   const triggerZoomReset = useCallback(() => setZoomResetTrigger(prev => prev + 1), []);
 
-  // === 新增：超级画板的一键智能描边算法 (8向包围) ===
+  const pushEditHistory = useCallback((newGrid) => {
+    setEditHistory(prev => {
+        const newHistory = prev.slice(0, editHistoryIndex + 1);
+        newHistory.push(newGrid);
+        if (newHistory.length > 30) newHistory.shift();
+        return newHistory;
+    });
+    setEditHistoryIndex(prev => Math.min(prev + 1, 29));
+  }, [editHistoryIndex]);
+
+  const undoEdit = useCallback(() => {
+    if (editHistoryIndex > 0) {
+        setEditHistoryIndex(prev => prev - 1);
+        setEditGrid(editHistory[editHistoryIndex - 1].map(row => [...row]));
+    }
+  }, [editHistory, editHistoryIndex]);
+
+  const redoEdit = useCallback(() => {
+    if (editHistoryIndex < editHistory.length - 1) {
+        setEditHistoryIndex(prev => prev + 1);
+        setEditGrid(editHistory[editHistoryIndex + 1].map(row => [...row]));
+    }
+  }, [editHistory, editHistoryIndex]);
+
+  const fillEditArea = useCallback((startX, startY, targetColorObj) => {
+    if (!editGrid || editGrid.length === 0) return;
+    const h = editGrid.length; const w = editGrid[0].length;
+    if (startX < 0 || startX >= w || startY < 0 || startY >= h) return;
+    const targetId = targetColorObj ? targetColorObj.id : null;
+    const originColor = editGrid[startY][startX];
+    const originId = originColor ? originColor.id : null;
+    if (originId === targetId) return;
+
+    const newGrid = editGrid.map(row => [...row]);
+    const queue = [[startX, startY]];
+    let head = 0;
+    const visited = new Uint8Array(w * h);
+    visited[startY * w + startX] = 1;
+
+    while (head < queue.length) {
+        const [cx, cy] = queue[head++];
+        newGrid[cy][cx] = targetColorObj;
+        const dirs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+        for (let [dx, dy] of dirs) {
+            const nx = cx + dx; const ny = cy + dy;
+            if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
+                if (!visited[ny * w + nx]) {
+                    const neighborColor = newGrid[ny][nx];
+                    const neighborId = neighborColor ? neighborColor.id : null;
+                    if (neighborId === originId) {
+                        visited[ny * w + nx] = 1; queue.push([nx, ny]);
+                    }
+                }
+            }
+        }
+    }
+    setEditGrid(newGrid); pushEditHistory(newGrid);
+  }, [editGrid, pushEditHistory]);
+
   const applyStroke = useCallback((targetColorObj) => {
     if (!editGrid || editGrid.length === 0 || !targetColorObj) return;
     const h = editGrid.length;
@@ -319,7 +366,6 @@ export const usePatternGenerator = () => {
 
     for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
-            // 只有空白格子才会被涂上描边
             if (editGrid[y][x] === null) {
                 let hasColoredNeighbor = false;
                 for (let dy = -1; dy <= 1; dy++) {
@@ -348,15 +394,11 @@ export const usePatternGenerator = () => {
     }
   }, [editGrid, pushEditHistory]);
 
+  // ================= 7. 统一返回暴露 =================
   return {
-    imageSrc,
-    patternGrid,
-    setPatternGrid,
-    history,
-    setHistory,
-    isProcessing,
-    beadStats,
-    colorStats,
+    imageSrc, patternGrid, setPatternGrid,
+    history, setHistory,
+    isProcessing, beadStats, colorStats,
     
     beadWidth, setBeadWidth,
     activePreset,
@@ -368,13 +410,15 @@ export const usePatternGenerator = () => {
     autoRemoveBg, setAutoRemoveBg,
     excludedColors, setExcludedColors,
     
-    applyNewImage,
-    handlePresetClick,
-    applyGlobalColorReplace,
-    undo,
-    generatePattern,
+    applyNewImage, handlePresetClick,
+    applyGlobalColorReplace, undo, generatePattern,
 
-    applyStroke,
+    // 以下全部都是超级画板所需的专属变量与方法
+    editGrid, setEditGrid,
+    editHistory, setEditHistory,
+    editHistoryIndex, setEditHistoryIndex,
+    pushEditHistory, undoEdit, redoEdit,
+    fillEditArea, applyStroke,
     zoomResetTrigger, triggerZoomReset
   };
 };
