@@ -306,6 +306,15 @@ const GeneratorTab = ({
                                             <input type="range" min="1" max="2" step="0.1" value={generatorHook.saturation} onChange={(e) => generatorHook.setSaturation(parseFloat(e.target.value))} className="w-full h-1 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
                                         </div>
 
+                                        {/* === 🚀 新增：亮度匹配偏移 🚀 === */}
+                                        <div className="space-y-1.5">
+                                            <div className="flex justify-between items-center text-xs">
+                                                <span className="text-slate-600 font-medium" title="正数会让算法寻找更亮的豆子，负数会寻找更暗的豆子">全局亮度匹配 (更换明暗色号)</span>
+                                                <span className="font-bold text-indigo-600 bg-white px-1.5 py-0.5 rounded shadow-sm border border-indigo-100">{generatorHook.brightnessOffset > 0 ? '+' : ''}{generatorHook.brightnessOffset}</span>
+                                            </div>
+                                            <input type="range" min="-20" max="20" step="1" value={generatorHook.brightnessOffset} onChange={(e) => generatorHook.setBrightnessOffset(parseInt(e.target.value))} className="w-full h-1 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
+                                        </div>
+
                                         {/* === 🚀 新增：暗部线稿保护阈值拉杆 🚀 === */}
                                         {generatorHook.ditherMode === 'none' && (
                                             <div className="space-y-1.5 bg-indigo-50 p-2.5 rounded-lg border border-indigo-100">

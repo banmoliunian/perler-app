@@ -15,10 +15,10 @@ export const usePatternGenerator = () => {
   const [colorLimit, setColorLimit] = useState(20); 
   const [contrast, setContrast] = useState(1.3); 
   const [saturation, setSaturation] = useState(1.4); 
+  // === 亮度偏移 ===
+  const [brightnessOffset, setBrightnessOffset] = useState(0); 
   const [ditherMode, setDitherMode] = useState('none'); 
-  
-  // === 🚀 新增：智能降采样的“线稿保护阈值” (默认 15%) ===
-  // 即：只要网格里有 15% 的像素是黑线，这颗拼豆就强制变成黑色
+  // === 线稿保护阈值 ===
   const [lineThreshold, setLineThreshold] = useState(15); 
   
   const [autoRemoveBg, setAutoRemoveBg] = useState(true); 
@@ -34,24 +34,22 @@ export const usePatternGenerator = () => {
   const handlePresetClick = useCallback((preset) => {
     setActivePreset(preset);
     if (preset === 'cartoon') {
-      // 动漫：高对比饱和，众数投票+线稿保护，无抖动
-      setContrast(1.3); setSaturation(1.4); setColorLimit(20); setDitherMode('none'); setLineThreshold(15);
+      setContrast(1.3); setSaturation(1.4); setBrightnessOffset(0); setColorLimit(20); setDitherMode('none'); setLineThreshold(15);
     } else if (preset === 'realistic') {
-      // 写实：平均值池化（自然过渡），高颜色上限，开启抖动
-      setContrast(1.0); setSaturation(1.0); setColorLimit(60); setDitherMode('atkinson'); setLineThreshold(100); // 100代表不触发黑线保护
+      setContrast(1.0); setSaturation(1.0); setBrightnessOffset(0); setColorLimit(60); setDitherMode('atkinson'); setLineThreshold(100); 
     } else if (preset === 'minimal') {
-      setContrast(1.5); setSaturation(1.6); setColorLimit(12); setDitherMode('none'); setLineThreshold(25);
+      setContrast(1.5); setSaturation(1.6); setBrightnessOffset(0); setColorLimit(12); setDitherMode('none'); setLineThreshold(25);
     }
   }, []);
 
   useEffect(() => {
     if (activePreset !== 'custom') {
-      const isCartoon = contrast === 1.3 && saturation === 1.4 && colorLimit === 20 && ditherMode === 'none' && lineThreshold === 15;
-      const isRealistic = contrast === 1.0 && saturation === 1.0 && colorLimit === 60 && ditherMode === 'atkinson' && lineThreshold === 100;
-      const isMinimal = contrast === 1.5 && saturation === 1.6 && colorLimit === 12 && ditherMode === 'none' && lineThreshold === 25;
+      const isCartoon = contrast === 1.3 && saturation === 1.4 && brightnessOffset === 0 && colorLimit === 20 && ditherMode === 'none' && lineThreshold === 15;
+      const isRealistic = contrast === 1.0 && saturation === 1.0 && brightnessOffset === 0 && colorLimit === 60 && ditherMode === 'atkinson' && lineThreshold === 100;
+      const isMinimal = contrast === 1.5 && saturation === 1.6 && brightnessOffset === 0 && colorLimit === 12 && ditherMode === 'none' && lineThreshold === 25;
       if (!isCartoon && !isRealistic && !isMinimal) setActivePreset('custom');
     }
-  }, [contrast, saturation, colorLimit, ditherMode, lineThreshold, activePreset]);
+  }, [contrast, saturation, brightnessOffset, colorLimit, ditherMode, lineThreshold, activePreset]);
 
   const applyNewImage = useCallback((dataUrl) => {
     const img = new Image();
@@ -86,7 +84,7 @@ export const usePatternGenerator = () => {
 
       const thresholdRatio = lineThreshold / 100;
 
-      // === 🚀 Step 2: 核心重构 - 智能网格降采样 (Smart Nearest-Neighbor) 🚀 ===
+      // === Step 2: 智能网格降采样 (Smart Nearest-Neighbor) ===
       for(let y=0; y<beadHeight; y++) {
         let row = [];
         for(let x=0; x<beadWidth; x++) {
@@ -95,25 +93,23 @@ export const usePatternGenerator = () => {
           
           let rSum = 0, gSum = 0, bSum = 0, validCount = 0;
           let darkR = 0, darkG = 0, darkB = 0, darkCount = 0;
-          const colorVotes = new Map(); // 用于众数投票
+          const colorVotes = new Map(); 
 
           for(let py=startY; py<endY; py++) {
             for(let px=startX; px<endX; px++) {
               const idx = (py * img.width + px) * 4;
               const pr = hrData[idx], pg = hrData[idx+1], pb = hrData[idx+2], pa = hrData[idx+3];
               
-              if (pa < 50) continue; // 剔除透明像素
+              if (pa < 50) continue; 
               validCount++;
               rSum += pr; gSum += pg; bSum += pb;
               
-              // 判断是否为黑线/暗色 (Luma < 60)
               const luma = 0.299 * pr + 0.587 * pg + 0.114 * pb;
               if (luma < 60) {
                   darkR += pr; darkG += pg; darkB += pb;
                   darkCount++;
               }
 
-              // 为众数投票收集颜色（取RGB高5位进行量化，将相近的颜色归为一票，避免噪点干扰）
               const qR = pr & 0xF8, qG = pg & 0xF8, qB = pb & 0xF8;
               const key = (qR << 16) | (qG << 8) | qB;
               if (!colorVotes.has(key)) colorVotes.set(key, { r: 0, g: 0, b: 0, count: 0 });
@@ -126,12 +122,9 @@ export const usePatternGenerator = () => {
             let finalR, finalG, finalB;
 
             if (ditherMode === 'none') {
-                // 【动漫平涂模式】: 触发智能最近邻
                 if (darkCount / validCount >= thresholdRatio) {
-                    // 1. 线稿保护：格子内黑线占比达标，直接强制变为黑线颜色！
                     finalR = darkR / darkCount; finalG = darkG / darkCount; finalB = darkB / darkCount;
                 } else {
-                    // 2. 多数表决：找出格子里占比最大的色块（众数），拒绝颜色平均化产生的脏边！
                     let maxCount = -1; let winningBucket = null;
                     for (let bucket of colorVotes.values()) {
                         if (bucket.count > maxCount) { maxCount = bucket.count; winningBucket = bucket; }
@@ -141,7 +134,6 @@ export const usePatternGenerator = () => {
                     finalB = winningBucket.b / winningBucket.count;
                 }
             } else {
-                // 【写实照片模式】: 回归传统的平均值池化，保证光影的柔和过渡
                 finalR = rSum / validCount; finalG = gSum / validCount; finalB = bSum / validCount;
             }
 
@@ -155,7 +147,7 @@ export const usePatternGenerator = () => {
         rawGrid.push(row);
       }
 
-      // Step 3: K-Means 聚类 (此时得到的色板将极其纯净，毫无过渡脏色)
+      // Step 3: K-Means 聚类
       let restrictedPalette = basePalette;
       if (colorLimit > 0 && allValidLabColors.length > 0) {
           const targetK = Math.min(colorLimit, allValidLabColors.length);
@@ -206,7 +198,7 @@ export const usePatternGenerator = () => {
         }
       }
 
-      // Step 5: 常规精准映射 (无需任何引力魔法了)
+      // === Step 5: 常规精准映射 + 亮度偏移 ===
       const finalGrid = [];
       const errorGrid = Array(beadHeight).fill(0).map(() => Array(beadWidth).fill(0).map(() => [0,0,0]));
 
@@ -221,6 +213,11 @@ export const usePatternGenerator = () => {
           let b = cell.rawRGB[2] + errorGrid[y][x][2];
           
           const currentLab = rgbToLab([r, g, b]);
+          
+          // 🚀 清理完毕的亮度偏移黑科技 🚀
+          if (brightnessOffset !== 0) {
+              currentLab[0] = Math.max(0, Math.min(100, currentLab[0] + brightnessOffset));
+          }
           
           let minDistance = Infinity; let finalColor = restrictedPalette[0];
           for (let color of restrictedPalette) {
@@ -249,11 +246,11 @@ export const usePatternGenerator = () => {
       setIsProcessing(false);
       
     }, 50);
-  }, [beadWidth, autoRemoveBg, colorLimit, contrast, saturation, ditherMode, lineThreshold, excludedColors]);
+  }, [beadWidth, autoRemoveBg, colorLimit, contrast, saturation, ditherMode, lineThreshold, brightnessOffset, excludedColors]);
 
   useEffect(() => {
     if (imageSrc) { generatePattern(); }
-  }, [imageSrc, beadWidth, autoRemoveBg, colorLimit, contrast, saturation, ditherMode, lineThreshold, excludedColors, generatePattern]);
+  }, [imageSrc, beadWidth, autoRemoveBg, colorLimit, contrast, saturation, ditherMode, lineThreshold, brightnessOffset, excludedColors, generatePattern]);
 
   useEffect(() => {
     if (!patternGrid || patternGrid.length === 0) return;
@@ -381,28 +378,27 @@ export const usePatternGenerator = () => {
     }
     if (hasChanges) { setEditGrid(newGrid); pushEditHistory(newGrid); }
   }, [editGrid, pushEditHistory]);
-
+  
   // === 新增：一键水平镜像翻转图纸 ===
   const toggleMirror = useCallback(() => {
-    if (!patternGrid || patternGrid.length === 0) return;
-    // 将每一行数组反转
-    const newGrid = patternGrid.map(row => [...row].reverse());
-    setPatternGrid(newGrid);
-    // 记入历史记录，支持撤销
-    setHistory(prev => {
-        const newHistory = [...prev, newGrid];
-        if (newHistory.length > 30) newHistory.shift();
-        return newHistory;
-    });
-}, [patternGrid]);
+      if (!patternGrid || patternGrid.length === 0) return;
+      const newGrid = patternGrid.map(row => [...row].reverse());
+      setPatternGrid(newGrid);
+      setHistory(prev => {
+          const newHistory = [...prev, newGrid];
+          if (newHistory.length > 30) newHistory.shift();
+          return newHistory;
+      });
+  }, [patternGrid]);
 
   return {
     imageSrc, patternGrid, setPatternGrid, history, setHistory,
     isProcessing, beadStats, colorStats, beadWidth, setBeadWidth,
     activePreset, colorLimit, setColorLimit, 
     contrast, setContrast, saturation, setSaturation, 
+    brightnessOffset, setBrightnessOffset, // 暴露亮度
     ditherMode, setDitherMode,
-    lineThreshold, setLineThreshold, // === 暴露线稿保护拉杆 ===
+    lineThreshold, setLineThreshold, 
     autoRemoveBg, setAutoRemoveBg, excludedColors, setExcludedColors,
     applyNewImage, handlePresetClick, applyGlobalColorReplace, undo, generatePattern,
     toggleMirror,

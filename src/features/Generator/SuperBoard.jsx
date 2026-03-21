@@ -12,14 +12,14 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
     const [activeTool, setActiveTool] = useState('pen');
     const [activeColorId, setActiveColorId] = useState('H7');
     const activeColorObj = MARD_PALETTE.find(c => c.id === activeColorId);
-    
+
     const canvasRef = useRef(null);
     const scrollRef = useRef(null);
     const isDrawingRef = useRef(false);
     const currentActionGridRef = useRef(null);
-    
+
     const [canvasPhysicalSize, setCanvasPhysicalSize] = useState({ w: 0, h: 0 });
-    
+
     const { zoomValue, setZoomValue, isPinching, attachZoomGestures } = useCanvasZoom(canvasPhysicalSize);
 
     useEffect(() => {
@@ -28,7 +28,7 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
     }, [attachZoomGestures]);
 
     useEffect(() => {
-        setTimeout(() => setZoomValue('fit'), 50); 
+        setTimeout(() => setZoomValue('fit'), 50);
     }, [setZoomValue]);
 
     useEffect(() => {
@@ -43,31 +43,31 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
         const beadHeight = editGrid.length;
         const beadWidth = editGrid[0].length;
 
-        const cellSize = 16; 
-        const axisOffset = 20; 
-        const gridW = beadWidth * cellSize; 
+        const cellSize = 16;
+        const axisOffset = 20;
+        const gridW = beadWidth * cellSize;
         const gridH = beadHeight * cellSize;
-        
+
         const canvasW = gridW + axisOffset + 20;
         const canvasH = axisOffset + gridH + 20;
 
-        canvas.width = canvasW; canvas.height = canvasH; 
+        canvas.width = canvasW; canvas.height = canvasH;
         setCanvasPhysicalSize({ w: canvasW, h: canvasH });
 
         ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
         drawCheckerboard(ctx, axisOffset, axisOffset, gridW, gridH);
 
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 8px Arial';
-        
+
         for (let y = 0; y < beadHeight; y++) {
             for (let x = 0; x < beadWidth; x++) {
                 const color = editGrid[y]?.[x];
                 if (!color) continue;
                 const px = axisOffset + x * cellSize;
                 const py = axisOffset + y * cellSize;
-                
+
                 ctx.fillStyle = `rgb(${color.rgb.join(',')})`; ctx.fillRect(px, py, cellSize, cellSize);
-                
+
                 const luma = 0.299 * color.rgb[0] + 0.587 * color.rgb[1] + 0.114 * color.rgb[2];
                 ctx.fillStyle = luma < 128 ? '#ffffff' : '#000000';
                 ctx.fillText(color.id, px + cellSize / 2, py + cellSize / 2);
@@ -102,7 +102,7 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
         const ctx = canvas.getContext('2d');
         const cellSize = 16, axisOffset = 20;
         const px = axisOffset + gx * cellSize, py = axisOffset + gy * cellSize;
-        
+
         drawCheckerboard(ctx, px, py, cellSize, cellSize);
 
         if (colorObj) {
@@ -120,9 +120,9 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
             ctx.stroke();
         };
         drawLine(px, py, px + cellSize, py, gy % 10 === 0 ? 10 : (gy % 5 === 0 ? 5 : 1));
-        drawLine(px, py + cellSize, px + cellSize, py + cellSize, (gy+1) % 10 === 0 ? 10 : ((gy+1) % 5 === 0 ? 5 : 1));
+        drawLine(px, py + cellSize, px + cellSize, py + cellSize, (gy + 1) % 10 === 0 ? 10 : ((gy + 1) % 5 === 0 ? 5 : 1));
         drawLine(px, py, px, py + cellSize, gx % 10 === 0 ? 10 : (gx % 5 === 0 ? 5 : 1));
-        drawLine(px + cellSize, py, px + cellSize, py + cellSize, (gx+1) % 10 === 0 ? 10 : ((gx+1) % 5 === 0 ? 5 : 1));
+        drawLine(px + cellSize, py, px + cellSize, py + cellSize, (gx + 1) % 10 === 0 ? 10 : ((gx + 1) % 5 === 0 ? 5 : 1));
     };
 
     const getGridCoordsFromEvent = (e) => {
@@ -143,9 +143,9 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
         // === 拦截抓手工具的下笔 ===
         if (activeTool === 'move' || !editGrid || editGrid.length === 0) return;
         if (!e.isPrimary) return;
-        if(e.cancelable) e.preventDefault();
-        try { e.target.setPointerCapture(e.pointerId); } catch(err){}
-        
+        if (e.cancelable) e.preventDefault();
+        try { e.target.setPointerCapture(e.pointerId); } catch (err) { }
+
         const coords = getGridCoordsFromEvent(e);
         if (!coords) return;
         const { gx, gy } = coords;
@@ -157,7 +157,7 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
 
             isDrawingRef.current = true;
             currentActionGridRef.current = editGrid.map(row => [...row]);
-            
+
             if (currentActionGridRef.current[gy][gx]?.id !== targetColorObj?.id) {
                 currentActionGridRef.current[gy][gx] = targetColorObj;
                 drawCellOnCanvas(gx, gy, targetColorObj);
@@ -168,30 +168,30 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
     const handlePointerMove = (e) => {
         if (!isDrawingRef.current || activeTool === 'move' || activeTool === 'fill' || !currentActionGridRef.current) return;
         if (!e.isPrimary) return;
-        if(e.cancelable) e.preventDefault();
-        
+        if (e.cancelable) e.preventDefault();
+
         const coords = getGridCoordsFromEvent(e);
         if (!coords) return;
         const { gx, gy } = coords;
-        
+
         const beadHeight = editGrid.length; const beadWidth = editGrid[0].length;
         if (gy >= 0 && gy < beadHeight && gx >= 0 && gx < beadWidth) {
-           const targetColorObj = activeTool === 'eraser' ? null : MARD_PALETTE.find(c => c.id === activeColorId);
-           if (currentActionGridRef.current[gy][gx]?.id !== targetColorObj?.id) {
-               currentActionGridRef.current[gy][gx] = targetColorObj;
-               drawCellOnCanvas(gx, gy, targetColorObj);
-           }
+            const targetColorObj = activeTool === 'eraser' ? null : MARD_PALETTE.find(c => c.id === activeColorId);
+            if (currentActionGridRef.current[gy][gx]?.id !== targetColorObj?.id) {
+                currentActionGridRef.current[gy][gx] = targetColorObj;
+                drawCellOnCanvas(gx, gy, targetColorObj);
+            }
         }
     };
 
     const handlePointerUp = (e) => {
         if (!isDrawingRef.current) return;
-        try { e.target.releasePointerCapture(e.pointerId); } catch(err){}
+        try { e.target.releasePointerCapture(e.pointerId); } catch (err) { }
         isDrawingRef.current = false;
-        
+
         if (currentActionGridRef.current) {
             const finalGrid = currentActionGridRef.current;
-            setEditGrid([...finalGrid]); 
+            setEditGrid([...finalGrid]);
             pushEditHistory(finalGrid);
         }
         currentActionGridRef.current = null;
@@ -204,7 +204,7 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
         const isActive = isToggle ? isActiveOverride : activeTool === id;
         const handleClick = onClickOverride || (() => setActiveTool(id));
         return (
-            <button 
+            <button
                 onClick={handleClick}
                 className={`p-1.5 min-w-[44px] rounded-xl transition-all flex flex-col items-center justify-center shrink-0 ${isActive ? 'bg-indigo-500 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 hover:text-indigo-600'}`}
                 title={title}
@@ -217,68 +217,68 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
 
     return (
         <div className="fixed inset-0 z-[2000] bg-slate-900/90 flex flex-col animate-in fade-in duration-200">
-            {/* === 核心重构：顶栏布局左右分离，解决手机端遮挡问题 === */}
-            <div className="flex items-center justify-between bg-white border-b border-slate-200 shrink-0 shadow-sm z-10 w-full overflow-hidden">
-                
-                {/* 左半部分：所有工具，横向超出则可滑动 */}
-                <div className="flex gap-1.5 md:gap-2 p-2 px-3 overflow-x-auto scrollbar-none items-center flex-1">
-                    {/* 新增了抓手工具 */}
+            {/* === 核心重构：电脑端单行，移动端强制分为上下两行 === */}
+            <div className="flex flex-col md:flex-row items-center justify-between bg-white border-b border-slate-200 shrink-0 shadow-sm z-10 w-full overflow-hidden">
+
+                {/* 上排/左侧：操作工具栏 (移动端可轻微左右滑动防溢出) */}
+                <div className="flex gap-1.5 md:gap-2 p-2 px-3 overflow-x-auto scrollbar-none items-center w-full md:w-auto border-b border-slate-100 md:border-none shrink-0">
                     <ToolButton id="move" icon={Hand} title="抓手 (平移画布)" label="抓手" />
                     <ToolButton id="pen" icon={Pencil} title="画笔" label="画笔" />
                     <ToolButton id="fill" icon={PaintBucket} title="油漆桶" label="填充" />
                     <ToolButton id="eraser" icon={Eraser} title="橡皮擦" label="橡皮" />
-                    
-                    <div className="w-px h-6 bg-slate-200 mx-1 shrink-0"></div>
-                    
+                    <div className="w-px h-6 bg-slate-200 mx-1 shrink-0 hidden md:block"></div>
                     <ToolButton isToggle isActiveOverride={false} onClickOverride={() => applyStroke(activeColorObj)} icon={Wand2} title="为画面一键生成包围描边" label="描边" />
                     <ToolButton isToggle isActiveOverride={false} onClickOverride={triggerZoomReset} icon={Focus} title="复位视角并居中" label="复位" />
-
-                    <div className="w-px h-6 bg-slate-200 mx-1 shrink-0"></div>
-
-                    <button onClick={undoEdit} disabled={!canUndo} className={`p-1.5 min-w-[44px] rounded-xl transition-all flex flex-col items-center justify-center shrink-0 ${canUndo ? 'text-slate-500 hover:bg-slate-100 hover:text-indigo-600' : 'text-slate-300'}`}>
-                        <Undo className="w-4 h-4 mb-1" />
-                        <span className="text-[9px] font-medium leading-none">撤销</span>
-                    </button>
-                    <button onClick={redoEdit} disabled={!canRedo} className={`p-1.5 min-w-[44px] rounded-xl transition-all flex flex-col items-center justify-center shrink-0 ${canRedo ? 'text-slate-500 hover:bg-slate-100 hover:text-indigo-600' : 'text-slate-300'}`}>
-                        <Redo className="w-4 h-4 mb-1" />
-                        <span className="text-[9px] font-medium leading-none">重做</span>
-                    </button>
-
-                    <div className="w-px h-6 bg-slate-200 mx-1 shrink-0"></div>
-
-                    <button 
-                        onClick={() => openColorPicker('paint', (id) => { setActiveColorId(id); if (activeTool === 'eraser' || activeTool === 'move') setActiveTool('pen'); })}
-                        className="w-10 h-10 rounded-full border-4 border-slate-100 shadow-sm flex items-center justify-center hover:scale-105 transition-transform shrink-0"
-                        style={{ backgroundColor: activeColorObj ? `rgb(${activeColorObj.rgb.join(',')})` : '#cbd5e1' }}
-                    >
-                        {activeColorObj ? <span className="text-[10px] font-black mix-blend-difference text-white">{activeColorId}</span> : <Palette className="w-4 h-4 text-slate-400" />}
-                    </button>
                 </div>
 
-                {/* 右半部分：保存取消按钮，绝对固定不被挤走 */}
-                <div className="flex items-center gap-1.5 md:gap-2 p-2 pl-3 border-l border-slate-200 bg-slate-50 shrink-0 shadow-[-4px_0_10px_rgba(0,0,0,0.02)]">
-                    <button onClick={onClose} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold text-slate-500 hover:bg-slate-200 rounded-xl transition-colors shrink-0">取消</button>
-                    <button onClick={() => { onSave(); onClose(); }} className="px-3 md:px-4 py-2 text-xs md:text-sm font-bold bg-indigo-600 text-white hover:bg-indigo-700 rounded-xl shadow-md transition-colors flex items-center shrink-0">
-                        <Save className="w-4 h-4 mr-1.5 hidden md:block"/> 保存
-                    </button>
+                {/* 下排/右侧：色板、撤销、保存 (完全固定，禁止滑动) */}
+                <div className="flex justify-between md:justify-end items-center p-2 px-3 w-full md:w-auto bg-slate-50 md:bg-transparent shrink-0">
+
+                    {/* 色板与撤销 */}
+                    <div className="flex items-center gap-2 md:gap-3">
+                        <button
+                            onClick={() => openColorPicker('paint', (id) => { setActiveColorId(id); if (activeTool === 'eraser' || activeTool === 'move') setActiveTool('pen'); })}
+                            className="w-9 h-9 md:w-10 md:h-10 rounded-full border-4 border-slate-100 shadow-sm flex items-center justify-center hover:scale-105 transition-transform shrink-0"
+                            style={{ backgroundColor: activeColorObj ? `rgb(${activeColorObj.rgb.join(',')})` : '#cbd5e1' }}
+                        >
+                            {activeColorObj ? <span className="text-[10px] font-black mix-blend-difference text-white">{activeColorId}</span> : <Palette className="w-4 h-4 text-slate-400" />}
+                        </button>
+
+                        <div className="flex items-center gap-1">
+                            <button onClick={undoEdit} disabled={!canUndo} className={`p-1.5 rounded-lg transition-all flex items-center justify-center shrink-0 ${canUndo ? 'text-slate-500 hover:bg-slate-200' : 'text-slate-300'}`}>
+                                <Undo className="w-5 h-5" />
+                            </button>
+                            <button onClick={redoEdit} disabled={!canRedo} className={`p-1.5 rounded-lg transition-all flex items-center justify-center shrink-0 ${canRedo ? 'text-slate-500 hover:bg-slate-200' : 'text-slate-300'}`}>
+                                <Redo className="w-5 h-5" />
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* 取消与保存 */}
+                    <div className="flex items-center gap-2">
+                        <button onClick={onClose} className="px-3 md:px-4 py-1.5 md:py-2 text-xs md:text-sm font-bold text-slate-500 hover:bg-slate-200 rounded-xl transition-colors shrink-0">取消</button>
+                        <button onClick={() => { onSave(); onClose(); }} className="px-3 md:px-4 py-1.5 md:py-2 text-xs md:text-sm font-bold bg-indigo-600 text-white hover:bg-indigo-700 rounded-xl shadow-md transition-colors flex items-center shrink-0">
+                            <Save className="w-3.5 h-3.5 md:w-4 md:h-4 mr-1.5" /> 保存
+                        </button>
+                    </div>
                 </div>
             </div>
 
             {/* 画布主区域 */}
             <div className={`flex-1 overflow-auto bg-slate-100 relative ${zoomValue === 'fit' ? 'flex items-center justify-center p-4' : ''}`} ref={scrollRef}>
                 <div className={`min-w-full min-h-full ${zoomValue === 'fit' ? 'flex items-center justify-center' : 'inline-block p-10 md:p-16'}`}>
-                    <div 
+                    <div
                         className={`relative bg-white shadow-2xl ring-1 ring-slate-900/5 origin-top-left mx-auto rounded-md ${zoomValue === 'fit' ? 'max-w-full max-h-full' : ''} ${!isPinching ? 'transition-transform duration-200 ease-out' : ''}`}
                         style={zoomValue !== 'fit' ? { width: `${canvasPhysicalSize.w}px`, height: `${canvasPhysicalSize.h}px`, transform: `scale(${zoomValue})`, transformOrigin: '0 0' } : {}}
                     >
-                        <canvas 
-                            ref={canvasRef} 
+                        <canvas
+                            ref={canvasRef}
                             // === 自动切换触摸行为：抓手模式下恢复 touch-auto 允许顺滑拖拽 ===
-                            className={`block rounded-md select-none shadow-sm ${activeTool !== 'move' ? 'touch-none' : 'touch-auto'}`} 
-                            style={{ 
-                                imageRendering: 'pixelated', 
-                                cursor: activeTool === 'move' ? 'grab' : (activeTool === 'eraser' ? 'crosshair' : 'default'), 
-                                ...(zoomValue === 'fit' ? { maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' } : { width: '100%', height: '100%' }) 
+                            className={`block rounded-md select-none shadow-sm ${activeTool !== 'move' ? 'touch-none' : 'touch-auto'}`}
+                            style={{
+                                imageRendering: 'pixelated',
+                                cursor: activeTool === 'move' ? 'grab' : (activeTool === 'eraser' ? 'crosshair' : 'default'),
+                                ...(zoomValue === 'fit' ? { maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' } : { width: '100%', height: '100%' })
                             }}
                             onPointerDown={handlePointerDown}
                             onPointerMove={handlePointerMove}

@@ -120,6 +120,14 @@ export const useDiyBoard = () => {
         }
     }, [grid, pushHistory]);
 
+        // === 🚀 新增：DIY一键镜像翻转 ===
+    const toggleMirror = useCallback(() => {
+        if (!grid || grid.length === 0) return;
+        const newGrid = grid.map(row => [...row].reverse());
+        setGrid(newGrid);
+        pushHistory(newGrid);
+    }, [grid, pushHistory]);
+
     const saveDraft = useCallback(() => {
         if (grid && grid.length > 0) {
             const draftData = { w: boardSize.w, h: boardSize.h, grid, timestamp: Date.now() };
@@ -134,6 +142,7 @@ export const useDiyBoard = () => {
         history, historyIndex, pushHistory, undo, redo, fillArea,
         traceImage, setTraceImage, traceOpacity, setTraceOpacity,
         isSymmetry, setIsSymmetry, 
+        toggleMirror,
         applyStroke, // <--- 暴露描边方法
         zoomResetTrigger, triggerZoomReset, // <--- 暴露复位触发器
         saveDraft, clearDraft
