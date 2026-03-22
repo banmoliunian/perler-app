@@ -19,6 +19,9 @@ export default function App() {
   // === 新增：全局 Tab 拦截器 ===
   const [tabInterceptor, setTabInterceptor] = useState(null);
 
+  // === 🚀 新增：控制底部导航栏是否隐藏的全局状态 ===
+  const [isBottomNavHidden, setIsBottomNavHidden] = useState(false);
+
   const [toastMsg, setToastMsg] = useState('');
   const [dialog, setDialog] = useState(null);
 
@@ -165,7 +168,8 @@ export default function App() {
       </header>
 
       {/* 注意：移动端增加了 pb-20 (底部内边距)，防止内容被底部的悬浮导航栏遮挡 */}
-      <main className="flex-1 max-w-7xl mx-auto w-full p-4 sm:p-6 lg:p-8 relative pb-20 md:pb-8">
+      {/* === 🚀 优化：动态控制底部 padding，导航栏隐藏时把 pb-20 减小，把空间还给画板 === */}
+      <main className={`flex-1 max-w-7xl mx-auto w-full p-4 sm:p-6 lg:p-8 relative ${isBottomNavHidden ? 'pb-4' : 'pb-20 md:pb-8'}`}>
         {activeTab === 'generator' && (
           <GeneratorTab
             generatorHook={generatorHook}
@@ -185,6 +189,8 @@ export default function App() {
             setDialog={setDialog}
             openColorPicker={openColorPicker}
             setTabInterceptor={setTabInterceptor}
+            // === 🚀 新增：把控制权下放给 Diy 画板 ===
+            setIsBottomNavHidden={setIsBottomNavHidden}
           />
         )}
 
@@ -213,6 +219,16 @@ export default function App() {
           />
         )}
       </main>
+
+      {/* === 🚀 优化：只有当 isBottomNavHidden 为 false 时，才渲染底部导航栏 === */}
+      {!isBottomNavHidden && (
+        <nav
+          className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-[100] flex justify-around items-center shadow-[0_-10px_20px_rgba(0,0,0,0.04)] px-1 pt-1.5"
+          style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 8px)' }}
+        >
+          {/* ... 导航按钮 map 循环保持不变 ... */}
+        </nav>
+      )}
 
       {/* --- 移动端：专属底部悬浮导航栏 (桌面端隐藏) --- */}
       <nav

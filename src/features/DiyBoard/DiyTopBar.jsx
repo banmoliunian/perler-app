@@ -118,12 +118,13 @@ const DiyTopBar = ({ diyHook, onExit, showToast }) => {
                     <button onClick={redo} disabled={!canRedo} className={`p-1 md:p-1.5 rounded-lg transition-colors ${canRedo ? 'text-slate-600 hover:bg-white hover:shadow-sm' : 'text-slate-300 cursor-not-allowed'}`}><Redo className="w-4 h-4 md:w-5 md:h-5" /></button>
                 </div>
 
-                <button onClick={() => setIsStatsOpen(true)} className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl text-xs font-bold transition-colors border border-slate-200">
-                    <Layers className="w-4 h-4 text-indigo-500" /> 用料
+                {/* === 🚀 修复：移除了 hidden sm:flex，并让文字在手机端隐藏，只留图标 === */}
+                <button onClick={() => setIsStatsOpen(true)} className="flex items-center gap-1.5 px-2 md:px-3 py-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl text-xs font-bold transition-colors border border-slate-200 shadow-sm">
+                    <Layers className="w-4 h-4 text-indigo-500" /> <span className="hidden sm:inline">用料</span>
                 </button>
                 
                 <button onClick={() => setIsExportOpen(true)} className="flex items-center gap-1.5 px-2 md:px-4 py-1.5 md:py-2 bg-gradient-to-r from-indigo-500 to-violet-600 text-white rounded-xl text-xs md:text-sm font-bold shadow-md hover:-translate-y-0.5 transition-all">
-                    <Download className="w-4 h-4" /> <span className="hidden md:inline">导出作品</span>
+                    <Download className="w-4 h-4" /> <span className="hidden sm:inline">导出作品</span><span className="sm:hidden">导出</span>
                 </button>
             </div>
 

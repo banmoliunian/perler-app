@@ -6,7 +6,7 @@ import DiyTopBar from './DiyTopBar';
 import DiyToolbar from './DiyToolbar';
 import DiyCanvas from './DiyCanvas';
 
-const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor }) => {
+const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setIsBottomNavHidden }) => {
     const diyHook = useDiyBoard();
     const { initGrid, saveDraft, clearDraft } = diyHook;
 
@@ -35,6 +35,18 @@ const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor }) =>
             }
         }
     }, [step, clearDraft]);
+
+    // === 🚀 新增：监听画板步骤，动态隐藏底部导航栏 ===
+    useEffect(() => {
+        if (setIsBottomNavHidden) {
+            // 只要进入了绘画界面，就立刻隐藏全局底部导航
+            setIsBottomNavHidden(step === 'drawing');
+        }
+        // 组件卸载时，确保导航栏恢复显示
+        return () => {
+            if (setIsBottomNavHidden) setIsBottomNavHidden(false);
+        };
+    }, [step, setIsBottomNavHidden]);
 
     // === 核心逻辑：向 App.jsx 注册全局 Tab 拦截器 ===
     useEffect(() => {
