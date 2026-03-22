@@ -6,6 +6,7 @@ import DiyTopBar from './DiyTopBar';
 import DiyToolbar from './DiyToolbar';
 import DiyCanvas from './DiyCanvas';
 
+// 🚀 接收从 App.jsx 传来的 setIsBottomNavHidden
 const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setIsBottomNavHidden }) => {
     const diyHook = useDiyBoard();
     const { initGrid, saveDraft, clearDraft } = diyHook;
@@ -18,7 +19,19 @@ const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setI
     const [activeTool, setActiveTool] = useState('pen'); 
     const [activeColorId, setActiveColorId] = useState('H7'); 
 
-    // 进入 setup 页面时读取草稿
+    // === 🚀 核心修改：监控画板状态，动态隐藏 App 的底部导航栏 ===
+    useEffect(() => {
+        if (setIsBottomNavHidden) {
+            // 当 step 是 'drawing' 时，隐藏底部导航；否则显示
+            setIsBottomNavHidden(step === 'drawing');
+        }
+        
+        // 当离开此组件 (如切到别的Tab) 时，务必恢复底部导航栏
+        return () => {
+            if (setIsBottomNavHidden) setIsBottomNavHidden(false);
+        };
+    }, [step, setIsBottomNavHidden]);
+
     useEffect(() => {
         if (step === 'setup') {
             const draftStr = localStorage.getItem('perler-diy-draft');
@@ -36,26 +49,13 @@ const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setI
         }
     }, [step, clearDraft]);
 
-    // === 🚀 新增：监听画板步骤，动态隐藏底部导航栏 ===
-    useEffect(() => {
-        if (setIsBottomNavHidden) {
-            // 只要进入了绘画界面，就立刻隐藏全局底部导航
-            setIsBottomNavHidden(step === 'drawing');
-        }
-        // 组件卸载时，确保导航栏恢复显示
-        return () => {
-            if (setIsBottomNavHidden) setIsBottomNavHidden(false);
-        };
-    }, [step, setIsBottomNavHidden]);
-
-    // === 核心逻辑：向 App.jsx 注册全局 Tab 拦截器 ===
     useEffect(() => {
         if (step === 'drawing' && setTabInterceptor) {
             setTabInterceptor(() => (targetTabId, proceed) => {
                 const isAllEmpty = diyHook.grid.every(row => row.every(cell => cell === null));
                 if (isAllEmpty) {
                     clearDraft();
-                    proceed(); // 放行跳转
+                    proceed(); 
                     return;
                 }
 
@@ -69,7 +69,7 @@ const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setI
                 });
             });
         } else if (setTabInterceptor) {
-            setTabInterceptor(null); // 不在绘画状态时不拦截
+            setTabInterceptor(null); 
         }
         
         return () => {
@@ -86,7 +86,6 @@ const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setI
         setStep('drawing');
     };
 
-    // 内部的返回按键，共用同一套弹窗逻辑
     const handleExit = () => {
         const isAllEmpty = diyHook.grid.every(row => row.every(cell => cell === null));
         if (isAllEmpty) {
@@ -178,9 +177,9 @@ const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setI
                 <DiyCanvas 
                     diyHook={diyHook} 
                     activeTool={activeTool} 
-                    setActiveTool={setActiveTool} // <--- 新增传入
+                    setActiveTool={setActiveTool} 
                     activeColorId={activeColorId} 
-                    setActiveColorId={setActiveColorId} // <--- 新增传入
+                    setActiveColorId={setActiveColorId} 
                 />
             </div>
             

@@ -16,10 +16,9 @@ import DiyTab from './features/DiyBoard/DiyTab';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('generator');
-  // === 新增：全局 Tab 拦截器 ===
   const [tabInterceptor, setTabInterceptor] = useState(null);
 
-  // === 🚀 新增：控制底部导航栏是否隐藏的全局状态 ===
+  // === 🚀 核心状态：控制底部导航栏的显示与隐藏 ===
   const [isBottomNavHidden, setIsBottomNavHidden] = useState(false);
 
   const [toastMsg, setToastMsg] = useState('');
@@ -36,13 +35,12 @@ export default function App() {
   const [showCropper, setShowCropper] = useState(false);
   const [cropperSrc, setCropperSrc] = useState(null);
 
-  // === 新增：处理带拦截逻辑的 Tab 切换 ===
   const handleTabChange = (tabId) => {
     if (activeTab === tabId) return;
     if (tabInterceptor) {
       tabInterceptor(tabId, () => {
         setActiveTab(tabId);
-        setTabInterceptor(null); // 切换成功后清空拦截器
+        setTabInterceptor(null); 
       });
     } else {
       setActiveTab(tabId);
@@ -110,7 +108,6 @@ export default function App() {
     );
   }
 
-  // === 新增：统一管理导航配置 (区分全称和移动端简称) ===
   const NAV_TABS = [
     { id: 'generator', icon: LayoutGrid, label: '图纸生成与画板', shortLabel: '图纸' },
     { id: 'diy', icon: Brush, label: 'DIY 自由画板', shortLabel: '画板' },
@@ -122,7 +119,6 @@ export default function App() {
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
       <Toast message={toastMsg} />
 
-      {/* 引入支持自定义按钮的通用弹窗 */}
       <ConfirmDialog
         isOpen={!!dialog}
         message={dialog?.message}
@@ -147,7 +143,6 @@ export default function App() {
           </div>
         </div>
 
-        {/* --- 桌面端：顶部导航栏 (移动端隐藏) --- */}
         <div className="hidden md:block bg-slate-100/50 border-t border-slate-200 px-2 md:px-0">
           <div className="max-w-7xl mx-auto flex space-x-4 p-2 px-6">
             {NAV_TABS.map(tab => (
@@ -167,8 +162,7 @@ export default function App() {
         </div>
       </header>
 
-      {/* 注意：移动端增加了 pb-20 (底部内边距)，防止内容被底部的悬浮导航栏遮挡 */}
-      {/* === 🚀 优化：动态控制底部 padding，导航栏隐藏时把 pb-20 减小，把空间还给画板 === */}
+      {/* 🚀 核心控制：当 isBottomNavHidden 为 true 时，取消底部的 pb-20 留白，彻底释放空间 */}
       <main className={`flex-1 max-w-7xl mx-auto w-full p-4 sm:p-6 lg:p-8 relative ${isBottomNavHidden ? 'pb-4' : 'pb-20 md:pb-8'}`}>
         {activeTab === 'generator' && (
           <GeneratorTab
@@ -189,8 +183,7 @@ export default function App() {
             setDialog={setDialog}
             openColorPicker={openColorPicker}
             setTabInterceptor={setTabInterceptor}
-            // === 🚀 新增：把控制权下放给 Diy 画板 ===
-            setIsBottomNavHidden={setIsBottomNavHidden}
+            setIsBottomNavHidden={setIsBottomNavHidden} // 🚀 将控制权下放给 DIY 画板
           />
         )}
 
@@ -220,42 +213,32 @@ export default function App() {
         )}
       </main>
 
-      {/* === 🚀 优化：只有当 isBottomNavHidden 为 false 时，才渲染底部导航栏 === */}
+      {/* 🚀 核心控制：决定是否渲染底部悬浮导航栏 */}
       {!isBottomNavHidden && (
         <nav
           className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-[100] flex justify-around items-center shadow-[0_-10px_20px_rgba(0,0,0,0.04)] px-1 pt-1.5"
           style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 8px)' }}
         >
-          {/* ... 导航按钮 map 循环保持不变 ... */}
+          {NAV_TABS.map(tab => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => handleTabChange(tab.id)}
+                className="flex flex-col items-center justify-center flex-1 py-1 transition-all"
+              >
+                <div className={`p-1.5 rounded-full mb-0.5 transition-all duration-300 ${isActive ? 'bg-indigo-100 scale-110' : ''}`}>
+                  <tab.icon className={`w-5 h-5 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`} />
+                </div>
+                <span className={`text-[10px] font-bold ${isActive ? 'text-indigo-600' : 'text-slate-500'}`}>
+                  {tab.shortLabel}
+                </span>
+              </button>
+            );
+          })}
         </nav>
       )}
 
-      {/* --- 移动端：专属底部悬浮导航栏 (桌面端隐藏) --- */}
-      <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-[100] flex justify-around items-center shadow-[0_-10px_20px_rgba(0,0,0,0.04)] px-1 pt-1.5"
-        // 核心细节：完美适配 iPhone 底部的小黑条安全区
-        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 8px)' }}
-      >
-        {NAV_TABS.map(tab => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => handleTabChange(tab.id)}
-              className="flex flex-col items-center justify-center flex-1 py-1 transition-all"
-            >
-              <div className={`p-1.5 rounded-full mb-0.5 transition-all duration-300 ${isActive ? 'bg-indigo-100 scale-110' : ''}`}>
-                <tab.icon className={`w-5 h-5 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`} />
-              </div>
-              <span className={`text-[10px] font-bold ${isActive ? 'text-indigo-600' : 'text-slate-500'}`}>
-                {tab.shortLabel}
-              </span>
-            </button>
-          );
-        })}
-      </nav>
-
-      {/* 弹窗组件保持在最外层即可 */}
       {showCropper && cropperSrc && (
         <ImageCropper
           src={cropperSrc}
