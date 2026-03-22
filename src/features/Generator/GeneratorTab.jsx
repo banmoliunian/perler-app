@@ -231,6 +231,10 @@ const GeneratorTab = ({
                 {/* 1. 照片上传与裁剪 */}
                 <div>
                     <label className="block text-sm font-bold text-slate-800 mb-2">1. 选择待转换的照片</label>
+                    {/* === 🚀 新增：AI 处理提示语，采用浅色气泡设计 === */}
+                    <p className="text-[10px] md:text-xs text-indigo-500/90 mb-3 font-medium leading-snug bg-indigo-50/50 p-2 rounded-lg border border-indigo-100/50">
+                        💡 进阶技巧：推荐先使用 AI 工具（如豆包）并添加关键词“<b className="text-indigo-600">像素风</b>”预处理原图，再上传转换效果更完美！
+                    </p>
                     <div className="flex gap-2">
                         <label className="flex-1 flex flex-col items-center justify-center h-20 md:h-24 border-2 border-dashed border-slate-300 bg-slate-50 rounded-xl cursor-pointer hover:bg-slate-100 hover:border-indigo-300 transition-colors">
                             <Upload className="w-5 h-5 text-slate-400 mb-1" />
