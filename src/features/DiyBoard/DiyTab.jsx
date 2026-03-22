@@ -6,7 +6,6 @@ import DiyTopBar from './DiyTopBar';
 import DiyToolbar from './DiyToolbar';
 import DiyCanvas from './DiyCanvas';
 
-// 🚀 接收从 App.jsx 传来的 setIsBottomNavHidden
 const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setIsBottomNavHidden }) => {
     const diyHook = useDiyBoard();
     const { initGrid, saveDraft, clearDraft } = diyHook;
@@ -19,14 +18,10 @@ const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setI
     const [activeTool, setActiveTool] = useState('pen'); 
     const [activeColorId, setActiveColorId] = useState('H7'); 
 
-    // === 🚀 核心修改：监控画板状态，动态隐藏 App 的底部导航栏 ===
     useEffect(() => {
         if (setIsBottomNavHidden) {
-            // 当 step 是 'drawing' 时，隐藏底部导航；否则显示
             setIsBottomNavHidden(step === 'drawing');
         }
-        
-        // 当离开此组件 (如切到别的Tab) 时，务必恢复底部导航栏
         return () => {
             if (setIsBottomNavHidden) setIsBottomNavHidden(false);
         };
@@ -169,8 +164,9 @@ const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setI
         );
     }
 
+    // === 🚀 核心优化：彻底用 absolute inset-0 替换原有的复杂高度计算，完美填补消失的导航栏空间 ===
     return (
-        <div className="flex flex-col h-[calc(100vh-140px)] md:h-[calc(100vh-100px)] -mx-4 -mb-4 sm:-mx-6 sm:-mb-6 lg:-mx-8 lg:-mb-8 bg-slate-100 relative animate-in fade-in duration-300 overflow-hidden">
+        <div className="flex flex-col absolute inset-0 bg-slate-100 z-20 animate-in fade-in duration-300 overflow-hidden">
             <DiyTopBar diyHook={diyHook} onExit={handleExit} showToast={showToast} />
             <div className="flex flex-col-reverse md:flex-row flex-1 overflow-hidden relative">
                 <DiyToolbar diyHook={diyHook} activeTool={activeTool} setActiveTool={setActiveTool} activeColorId={activeColorId} setActiveColorId={setActiveColorId} openColorPicker={openColorPicker} toggleMirror={diyHook.toggleMirror}/>
@@ -182,7 +178,6 @@ const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setI
                     setActiveColorId={setActiveColorId} 
                 />
             </div>
-            
         </div>
     );
 };
