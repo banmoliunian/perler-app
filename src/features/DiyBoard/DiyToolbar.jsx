@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { Hand, Pencil, Eraser, PaintBucket, Plus, Palette, Minus, Wand2, Focus, Pipette, FlipHorizontal } from 'lucide-react';
+// 🚀 核心修改：在 imports 中引入 Columns2 图标
+import { Hand, Pencil, Eraser, PaintBucket, Plus, Palette, Minus, Wand2, Focus, Pipette, FlipHorizontal, Columns2 } from 'lucide-react';
 import { MARD_PALETTE } from '../../constants/colors';
 
 const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActiveColorId, openColorPicker, toggleMirror }) => {
@@ -33,23 +34,24 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
     return (
         <div className="w-full md:w-32 bg-white border-t md:border-t-0 md:border-r border-slate-200 shadow-[0_-5px_15px_rgba(0,0,0,0.03)] flex flex-col z-20 shrink-0 md:h-full md:overflow-y-auto pb-safe">
             
-            {/* === 🚀 第一行：基础绘画工具 + 当前主色 === */}
+            {/* === 第一行：基础绘画工具 + 当前主色 === */}
             <div className="flex flex-row md:flex-col justify-between md:justify-start items-center p-2 border-b border-slate-100 md:border-none w-full">
                 
-                {/* 左侧：画笔工具组 */}
-                <div className="flex flex-row md:grid md:grid-cols-2 gap-1.5 md:gap-2 shrink-0">
-                    <ToolButton id="move" icon={Hand} title="抓手" label="抓手" />
-                    <ToolButton id="picker" icon={Pipette} title="吸色" label="吸色" />
-                    <ToolButton id="pen" icon={Pencil} title="画笔" label="画笔" />
-                    <ToolButton id="line" icon={Minus} title="直线" label="直线" />
-                    <ToolButton id="fill" icon={PaintBucket} title="填充" label="填充" />
-                    <ToolButton id="eraser" icon={Eraser} title="橡皮" label="橡皮" />
+                {/* 左侧：画笔工具组 (flex-1 justify-center 使其居中) */}
+                <div className="flex flex-row md:grid md:grid-cols-2 gap-1.5 md:gap-2 flex-1 justify-center md:justify-start">
+                    <ToolButton id="move" icon={Hand} title="抓手 (平移画布)" label="抓手" />
+                    <ToolButton id="picker" icon={Pipette} title="吸色 (吸取画布已有颜色)" label="吸色" />
+                    <ToolButton id="pen" icon={Pencil} title="画笔 (绘制像素点)" label="画笔" />
+                    <ToolButton id="line" icon={Minus} title="直线 (绘制两点间直线)" label="直线" />
+                    <ToolButton id="fill" icon={PaintBucket} title="填充 (对连通区域上色)" label="填充" />
+                    <ToolButton id="eraser" icon={Eraser} title="橡皮 (擦除像素点)" label="橡皮" />
                 </div>
 
-                <div className="hidden md:block w-full h-px bg-slate-200 my-2 shrink-0"></div>
+                {/* 恢复：竖向分割线 */}
+                <div className="w-px h-6 md:w-full md:h-px bg-slate-200 mx-2 md:my-2 shrink-0"></div>
 
                 {/* 右侧：当前激活的主颜色 */}
-                <div className="flex justify-center shrink-0 ml-2 md:ml-0 md:mb-2 md:w-full">
+                <div className="flex justify-center shrink-0 md:w-full">
                     <button 
                         onClick={() => { openColorPicker('paint', (id) => { setActiveColorId(id); if (activeTool === 'move' || activeTool === 'eraser') setActiveTool('pen'); }); }}
                         className="relative w-10 h-10 md:w-16 md:h-16 rounded-full border-[2px] md:border-[3px] shadow-sm flex items-center justify-center hover:scale-105 transition-transform"
@@ -60,21 +62,40 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
                 </div>
             </div>
 
-            {/* === 🚀 第二行：操作工具 + 历史色板 === */}
+            {/* === 第二行：操作工具 + 历史色板 === */}
             <div className="flex flex-row md:flex-col justify-between md:justify-start items-center p-2 w-full bg-slate-50 md:bg-transparent flex-1">
                 
-                {/* 左侧：操作工具组 */}
-                <div className="flex flex-row md:grid md:grid-cols-2 gap-1.5 md:gap-2 shrink-0">
-                    <ToolButton isToggle isActiveOverride={isSymmetry} onClickOverride={() => setIsSymmetry(!isSymmetry)} icon={FlipHorizontal} title="水平对称模式" label="对称" />
-                    <ToolButton isToggle isActiveOverride={false} onClickOverride={toggleMirror} icon={FlipHorizontal} title="一键镜像翻转画布" label="镜像" />
-                    <ToolButton isToggle isActiveOverride={false} onClickOverride={() => applyStroke(activeColorObj)} icon={Wand2} title="生成包围描边" label="描边" />
-                    <ToolButton isToggle isActiveOverride={false} onClickOverride={triggerZoomReset} icon={Focus} title="复位视角" label="复位" />
+                {/* 左侧：操作工具组 (flex-1 justify-center 使其居中) */}
+                <div className="flex flex-row md:grid md:grid-cols-2 gap-1.5 md:gap-2 flex-1 justify-center md:justify-start">
+                    {/* === 🚀 核心修复：对称按钮使用代表两个区域对称的 Columns2 图标，并更新 title 🚀 === */}
+                    <ToolButton 
+                        isToggle 
+                        isActiveOverride={isSymmetry} 
+                        onClickOverride={() => setIsSymmetry(!isSymmetry)} 
+                        icon={Columns2} 
+                        title="开启/关闭水平对称模式 (画一边对边自动生效)" 
+                        label="对称" 
+                    />
+                    
+                    {/* === 🚀 核心修复：镜像按钮保留代表水平翻转动作的 FlipHorizontal 图标，并更新 title 🚀 === */}
+                    <ToolButton 
+                        isToggle={false} 
+                        isActiveOverride={false} 
+                        onClickOverride={toggleMirror} 
+                        icon={FlipHorizontal} 
+                        title="一键将已有内容水平翻转 (支持撤销)" 
+                        label="镜像" 
+                    />
+                    
+                    <ToolButton isToggle isActiveOverride={false} onClickOverride={() => applyStroke(activeColorObj)} icon={Wand2} title="为当前画面一键生成包围描边" label="描边" />
+                    <ToolButton isToggle isActiveOverride={false} onClickOverride={triggerZoomReset} icon={Focus} title="复位画布视角" label="复位" />
                 </div>
 
-                <div className="hidden md:block w-full h-px bg-slate-200 my-2 shrink-0"></div>
+                {/* 恢复：竖向分割线 */}
+                <div className="w-px h-6 md:w-full md:h-px bg-slate-200 mx-2 md:my-2 shrink-0"></div>
 
-                {/* 右侧：历史记录颜色 */}
-                <div className="flex flex-row md:grid md:grid-cols-2 gap-2 md:gap-3 shrink-0 items-center place-items-center ml-2 md:ml-0 overflow-x-auto scrollbar-none pr-1 md:pr-0">
+                {/* 右侧：历史记录颜色 (flex-1 对齐，保持分割线居中) */}
+                <div className="flex flex-row md:grid md:grid-cols-2 gap-2 md:gap-3 flex-1 justify-start md:justify-center items-center place-items-center overflow-x-auto scrollbar-none pr-1 md:pr-0">
                     {usedColorIds.map(id => {
                         const colorObj = MARD_PALETTE.find(c => c.id === id);
                         if (!colorObj) return null;
