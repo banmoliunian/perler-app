@@ -8,7 +8,7 @@ import DiyCanvas from './DiyCanvas';
 
 const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setIsBottomNavHidden }) => {
     const diyHook = useDiyBoard();
-    const { initGrid, saveDraft, clearDraft } = diyHook;
+    const { initGrid, saveDraft, clearDraft, boardSize, setGrid, pushHistory } = diyHook;
 
     const [step, setStep] = useState('setup'); 
     const [inputW, setInputW] = useState(52);
@@ -17,6 +17,9 @@ const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setI
 
     const [activeTool, setActiveTool] = useState('pen'); 
     const [activeColorId, setActiveColorId] = useState('H7'); 
+    
+    // === 🚀 新增：纯享版预览模式状态 ===
+    const [isPreviewMode, setIsPreviewMode] = useState(false);
 
     useEffect(() => {
         if (setIsBottomNavHidden) {
@@ -92,9 +95,26 @@ const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setI
         setDialog({
             message: '🎨 离开前请确认：\n当前画作尚未导出，是否需要保留进度？',
             customButtons: [
-                { text: '继续画', onClick: () => setDialog(null), className: 'px-4 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 text-sm font-medium transition-colors' },
+                { text: '取消 (继续画)', onClick: () => setDialog(null), className: 'px-4 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 text-sm font-medium transition-colors' },
                 { text: '删除', onClick: () => { clearDraft(); setStep('setup'); setDialog(null); showToast('🗑️ 画作已被删除'); }, className: 'px-4 py-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 text-sm font-medium transition-colors border border-rose-200' },
                 { text: '下次继续', onClick: () => { saveDraft(); setStep('setup'); setDialog(null); showToast('✅ 进度已为您暂存'); }, className: 'px-4 py-2 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-sm font-bold transition-colors shadow-md shadow-indigo-200' }
+            ]
+        });
+    };
+
+    // === 🚀 新增：一键清空画板功能（支持撤销） ===
+    const handleClearCanvas = () => {
+        setDialog({
+            message: '⚠️ 确定要清空整张画板吗？\n\n放心，如果误删，你可以点击左上角的【撤销】随时找回刚才的画作。',
+            customButtons: [
+                { text: '取消', onClick: () => setDialog(null), className: 'px-4 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 text-sm font-medium transition-colors' },
+                { text: '确认清空', onClick: () => { 
+                    const emptyGrid = Array(boardSize.h).fill(null).map(() => Array(boardSize.w).fill(null));
+                    setGrid(emptyGrid);
+                    pushHistory(emptyGrid);
+                    setDialog(null); 
+                    showToast('✨ 画板已清空'); 
+                }, className: 'px-4 py-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 text-sm font-medium transition-colors border border-rose-200' }
             ]
         });
     };
@@ -164,18 +184,30 @@ const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setI
         );
     }
 
-    // === 🚀 核心优化：彻底用 absolute inset-0 替换原有的复杂高度计算，完美填补消失的导航栏空间 ===
     return (
         <div className="flex flex-col absolute inset-0 bg-slate-100 z-20 animate-in fade-in duration-300 overflow-hidden">
             <DiyTopBar diyHook={diyHook} onExit={handleExit} showToast={showToast} />
             <div className="flex flex-col-reverse md:flex-row flex-1 overflow-hidden relative">
-                <DiyToolbar diyHook={diyHook} activeTool={activeTool} setActiveTool={setActiveTool} activeColorId={activeColorId} setActiveColorId={setActiveColorId} openColorPicker={openColorPicker} toggleMirror={diyHook.toggleMirror}/>
+                <DiyToolbar 
+                    diyHook={diyHook} 
+                    activeTool={activeTool} 
+                    setActiveTool={setActiveTool} 
+                    activeColorId={activeColorId} 
+                    setActiveColorId={setActiveColorId} 
+                    openColorPicker={openColorPicker} 
+                    toggleMirror={diyHook.toggleMirror}
+                    isPreviewMode={isPreviewMode}          // 传入纯享模式状态
+                    setIsPreviewMode={setIsPreviewMode}
+                    onClearRequest={handleClearCanvas}     // 传入清空触发器
+                />
                 <DiyCanvas 
                     diyHook={diyHook} 
                     activeTool={activeTool} 
                     setActiveTool={setActiveTool} 
                     activeColorId={activeColorId} 
                     setActiveColorId={setActiveColorId} 
+                    showGrid={!isPreviewMode}              // 纯享模式下彻底关闭网格
+                    showBeadId={!isPreviewMode}            // 纯享模式下彻底关闭拼豆字母
                 />
             </div>
         </div>
