@@ -95,7 +95,7 @@ const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setI
         setDialog({
             message: '🎨 离开前请确认：\n当前画作尚未导出，是否需要保留进度？',
             customButtons: [
-                { text: '取消 (继续画)', onClick: () => setDialog(null), className: 'px-4 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 text-sm font-medium transition-colors' },
+                { text: '继续画', onClick: () => setDialog(null), className: 'px-4 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 text-sm font-medium transition-colors' },
                 { text: '删除', onClick: () => { clearDraft(); setStep('setup'); setDialog(null); showToast('🗑️ 画作已被删除'); }, className: 'px-4 py-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 text-sm font-medium transition-colors border border-rose-200' },
                 { text: '下次继续', onClick: () => { saveDraft(); setStep('setup'); setDialog(null); showToast('✅ 进度已为您暂存'); }, className: 'px-4 py-2 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-sm font-bold transition-colors shadow-md shadow-indigo-200' }
             ]
