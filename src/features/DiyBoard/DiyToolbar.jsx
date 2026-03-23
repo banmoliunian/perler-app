@@ -1,20 +1,21 @@
 import React, { useState, useMemo } from 'react';
-// 🚀 新增引入 Shapes 和 ChevronLeft 图标
 import { Hand, Pencil, Eraser, PaintBucket, Plus, Palette, Minus, Wand2, Focus, Pipette, FlipHorizontal, Columns2, Square, Circle, Triangle, Star, Eye, EyeOff, Trash2, Shapes, ChevronLeft } from 'lucide-react';
 import { MARD_PALETTE } from '../../constants/colors';
 
 const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActiveColorId, openColorPicker, toggleMirror, isPreviewMode, setIsPreviewMode, onClearRequest }) => {
     const { grid, isSymmetry, setIsSymmetry, applyStroke, triggerZoomReset } = diyHook;
 
-    // === 🚀 新增：形状工具组的折叠状态管理 ===
     const [isShapeMenuOpen, setIsShapeMenuOpen] = useState(false);
-    const [lastShape, setLastShape] = useState('shape-rect'); // 记忆用户最后一次使用的形状
+    const [lastShape, setLastShape] = useState('shape-rect'); 
 
+    // === 🚀 修复 2：优化历史色号排序，让当前选中的色号永远排在第一位，即插即用 ===
     const usedColorIds = useMemo(() => {
-        if (!grid || grid.length === 0) return [];
         const ids = new Set();
-        grid.forEach(row => row.forEach(cell => { if (cell && cell.id) ids.add(cell.id); }));
-        if (activeColorId) ids.add(activeColorId);
+        if (activeColorId) ids.add(activeColorId); 
+        
+        if (grid && grid.length > 0) {
+            grid.forEach(row => row.forEach(cell => { if (cell && cell.id) ids.add(cell.id); }));
+        }
         return Array.from(ids);
     }, [grid, activeColorId]);
 
@@ -43,13 +44,10 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
     return (
         <div className="w-full md:w-32 bg-white border-t md:border-t-0 md:border-r border-slate-200 shadow-[0_-5px_15px_rgba(0,0,0,0.03)] flex flex-col z-20 shrink-0 md:h-full md:overflow-y-auto pb-safe">
             
-            {/* === 第一行：超强绘画工具集 + 主色块 === */}
+            {/* === 第一行：绘画工具集 + 主色块 === */}
             <div className="flex flex-row md:flex-col justify-between md:justify-start items-center p-2 border-b border-slate-100 md:border-none w-full relative">
                 
-                {/* 绘画工具组，水平滚动极其流畅 */}
                 <div className="flex flex-row md:grid md:grid-cols-2 gap-1.5 md:gap-2 flex-1 justify-start md:justify-start overflow-x-auto scrollbar-none pr-2 md:pr-0 transition-all duration-300 relative">
-                    
-                    {/* 🚀 核心逻辑：根据菜单状态，渲染不同的工具列表 */}
                     {!isShapeMenuOpen ? (
                         <>
                             <ToolButton id="move" icon={Hand} title="抓手 (平移画布)" label="抓手" />
@@ -57,7 +55,6 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
                             <ToolButton id="pen" icon={Pencil} title="画笔 (绘制像素点)" label="画笔" />
                             <ToolButton id="line" icon={Minus} title="直线 (绘制两点间直线)" label="直线" />
                             
-                            {/* 🚀 统一的形状入口按钮 */}
                             <ToolButton 
                                 id="shapes" 
                                 icon={Shapes} 
@@ -67,10 +64,8 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
                                 isActiveOverride={activeTool.startsWith('shape-')}
                                 onClickOverride={() => {
                                     if (!activeTool.startsWith('shape-')) {
-                                        // 第一次点击：直接激活最后一次使用的形状
                                         setActiveTool(lastShape);
                                     } else {
-                                        // 已经是形状工具了，再次点击则展开子菜单
                                         setIsShapeMenuOpen(true);
                                     }
                                 }} 
@@ -81,16 +76,7 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
                         </>
                     ) : (
                         <>
-                            {/* 🚀 展开后的形状选择子菜单 */}
-                            <ToolButton 
-                                id="back" 
-                                icon={ChevronLeft} 
-                                title="返回主菜单" 
-                                label="返回" 
-                                isToggle 
-                                isActiveOverride={false} 
-                                onClickOverride={() => setIsShapeMenuOpen(false)} 
-                            />
+                            <ToolButton id="back" icon={ChevronLeft} title="返回主菜单" label="返回" isToggle isActiveOverride={false} onClickOverride={() => setIsShapeMenuOpen(false)} />
                             <ToolButton id="shape-rect" icon={Square} title="矩形" label="矩形" onClickOverride={() => { setActiveTool('shape-rect'); setLastShape('shape-rect'); setIsShapeMenuOpen(false); }} />
                             <ToolButton id="shape-circle" icon={Circle} title="圆形" label="圆形" onClickOverride={() => { setActiveTool('shape-circle'); setLastShape('shape-circle'); setIsShapeMenuOpen(false); }} />
                             <ToolButton id="shape-triangle" icon={Triangle} title="三角形" label="三角" onClickOverride={() => { setActiveTool('shape-triangle'); setLastShape('shape-triangle'); setIsShapeMenuOpen(false); }} />
@@ -101,7 +87,6 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
 
                 <div className="w-px h-6 md:w-full md:h-px bg-slate-200 mx-1 md:my-2 shrink-0 hidden md:block"></div>
 
-                {/* 右侧：当前主颜色 */}
                 <div className="flex justify-center shrink-0 ml-2 md:ml-0 md:w-full">
                     <button 
                         onClick={() => { openColorPicker('paint', (id) => { setActiveColorId(id); if (activeTool === 'move' || activeTool === 'eraser') setActiveTool('pen'); }); }}
@@ -116,8 +101,8 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
             {/* === 第二行：高级操作 + 历史色板 === */}
             <div className="flex flex-row md:flex-col justify-between md:justify-start items-center p-2 w-full bg-slate-50 md:bg-transparent flex-1">
                 
-                {/* 辅助操作组 */}
-                <div className="flex flex-row md:grid md:grid-cols-2 gap-1.5 md:gap-2 flex-1 justify-center md:justify-start overflow-x-auto scrollbar-none pr-2 md:pr-0">
+                {/* 🚀 修复 3：统一改为 justify-start，杜绝移动端被挤出屏幕边缘的惨剧 */}
+                <div className="flex flex-row md:grid md:grid-cols-2 gap-1.5 md:gap-2 flex-1 justify-start md:justify-start overflow-x-auto scrollbar-none pr-2 md:pr-0">
                     <ToolButton isToggle isActiveOverride={isSymmetry} onClickOverride={() => setIsSymmetry(!isSymmetry)} icon={Columns2} title="水平对称模式" label="对称" />
                     <ToolButton isToggle={false} isActiveOverride={false} onClickOverride={toggleMirror} icon={FlipHorizontal} title="一键镜像翻转画布" label="镜像" />
                     
@@ -132,7 +117,7 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
 
                 {/* 历史记录颜色 */}
                 <div className="flex flex-row md:grid md:grid-cols-2 gap-2 md:gap-3 flex-1 justify-start md:justify-center items-center place-items-center overflow-x-auto scrollbar-none pr-1 md:pr-0">
-                    {usedColorIds.map(id => {
+                    {usedColorIds.map((id, index) => {
                         const colorObj = MARD_PALETTE.find(c => c.id === id);
                         if (!colorObj) return null;
                         const isSelected = id === activeColorId;
@@ -140,7 +125,8 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
                             <button
                                 key={id}
                                 onClick={() => { setActiveColorId(id); if (activeTool === 'move' || activeTool === 'eraser') setActiveTool('pen'); }}
-                                className={`w-7 h-7 md:w-full md:aspect-square rounded-full border-2 shadow-sm transition-all shrink-0 flex items-center justify-center ${isSelected ? 'border-indigo-500 scale-110' : 'border-slate-200 hover:scale-105 hover:border-indigo-300'}`}
+                                // 🚀 修复 4：利用 hidden md:flex 强行让手机端只显示 3 个近期使用色块，PC端显示全部！
+                                className={`w-7 h-7 md:w-full md:aspect-square rounded-full border-2 shadow-sm transition-all shrink-0 items-center justify-center ${isSelected ? 'border-indigo-500 scale-110' : 'border-slate-200 hover:scale-105 hover:border-indigo-300'} ${index >= 3 ? 'hidden md:flex' : 'flex'}`}
                                 style={{ backgroundColor: `rgb(${colorObj.rgb.join(',')})` }}
                             >
                                 {isSelected && <span className="text-[8px] md:text-[10px] font-black mix-blend-difference text-white/80">{id}</span>}

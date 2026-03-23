@@ -19,7 +19,6 @@ const getBresenhamLine = (x0, y0, x1, y1) => {
     return points;
 };
 
-// === 🚀 新增：图形生成算法核心 ===
 const getShapePoints = (type, x0, y0, x1, y1) => {
     let pts = [];
     const addLine = (px0, py0, px1, py1) => pts.push(...getBresenhamLine(px0, py0, px1, py1));
@@ -33,7 +32,7 @@ const getShapePoints = (type, x0, y0, x1, y1) => {
     } else if (type === 'star') {
         const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
         const R = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) / 2;
-        const r = R * 0.4; // 五角星内圆半径比例
+        const r = R * 0.4;
         const v = [];
         for (let i = 0; i < 10; i++) {
             const angle = -Math.PI / 2 + i * Math.PI / 5;
@@ -45,7 +44,7 @@ const getShapePoints = (type, x0, y0, x1, y1) => {
         const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
         const a = Math.abs(x1 - x0) / 2, b = Math.abs(y1 - y0) / 2;
         if (a === 0 && b === 0) return [{x: Math.round(cx), y: Math.round(cy)}];
-        const steps = Math.max(16, Math.floor(Math.max(a, b) * 3.14)); // 根据大小自适应步长，保证轮廓平滑
+        const steps = Math.max(16, Math.floor(Math.max(a, b) * 3.14)); 
         const v = [];
         for (let i = 0; i < steps; i++) {
             const angle = (i * 2 * Math.PI) / steps;
@@ -54,7 +53,6 @@ const getShapePoints = (type, x0, y0, x1, y1) => {
         for (let i = 0; i < steps; i++) addLine(v[i].x, v[i].y, v[(i + 1) % steps].x, v[(i + 1) % steps].y);
     }
     
-    // 去重，防止同一个像素点被画笔计算多次
     const unique = []; const seen = new Set();
     pts.forEach(p => { const k = `${p.x},${p.y}`; if (!seen.has(k)) { seen.add(k); unique.push(p); } });
     return unique;
@@ -196,7 +194,8 @@ const DiyCanvas = ({ diyHook, activeTool, setActiveTool, activeColorId, setActiv
 
     useEffect(() => { composeMainCanvas(); }, [showGrid, isSymmetry, traceImgObj, traceOpacity, showBeadId, grid, composeMainCanvas, canvasPhysicalSize]);
 
-    const drawCellOnBuffers = (gx, gy, colorObj) => {
+    // === 🚀 修复 1：抽离 composeMainCanvas，允许后台静默绘画不触发屏幕刷新 ===
+    const drawCellOnBuffers = (gx, gy, colorObj, shouldCompose = true) => {
         const px = axisOffset + gx * cellSize, py = axisOffset + gy * cellSize;
         const beadCtx = layerBeadRef.current.getContext('2d'), textCtx = layerTextRef.current.getContext('2d');
         beadCtx.clearRect(px, py, cellSize, cellSize); textCtx.clearRect(px, py, cellSize, cellSize);
@@ -204,7 +203,7 @@ const DiyCanvas = ({ diyHook, activeTool, setActiveTool, activeColorId, setActiv
             beadCtx.fillStyle = `rgb(${colorObj.rgb.join(',')})`; beadCtx.fillRect(px, py, cellSize, cellSize);
             if (showBeadId && textSpritesRef.current[colorObj.id]) textCtx.drawImage(textSpritesRef.current[colorObj.id], px, py);
         }
-        composeMainCanvas();
+        if (shouldCompose) composeMainCanvas();
     };
 
     const getGridCoordsFromEvent = (e) => {
@@ -220,13 +219,23 @@ const DiyCanvas = ({ diyHook, activeTool, setActiveTool, activeColorId, setActiv
     };
 
     const executeDraw = (gx, gy, targetColorObj, draftGrid) => {
-        if (draftGrid[gy][gx]?.id !== targetColorObj?.id) { draftGrid[gy][gx] = targetColorObj; drawCellOnBuffers(gx, gy, targetColorObj); }
+        let changed = false;
+        if (draftGrid[gy][gx]?.id !== targetColorObj?.id) { 
+            draftGrid[gy][gx] = targetColorObj; 
+            drawCellOnBuffers(gx, gy, targetColorObj, false); 
+            changed = true;
+        }
         if (isSymmetry && activeTool !== 'fill' && activeTool !== 'move') {
             const symX = boardSize.w - 1 - gx;
             if (symX >= 0 && symX < boardSize.w && symX !== gx) {
-                if (draftGrid[gy][symX]?.id !== targetColorObj?.id) { draftGrid[gy][symX] = targetColorObj; drawCellOnBuffers(symX, gy, targetColorObj); }
+                if (draftGrid[gy][symX]?.id !== targetColorObj?.id) { 
+                    draftGrid[gy][symX] = targetColorObj; 
+                    drawCellOnBuffers(symX, gy, targetColorObj, false); 
+                    changed = true;
+                }
             }
         }
+        if (changed) composeMainCanvas(); // 普通画笔一笔画完后合成一次
     };
 
     const handlePointerDown = (e) => {
@@ -276,7 +285,6 @@ const DiyCanvas = ({ diyHook, activeTool, setActiveTool, activeColorId, setActiv
             isDrawingRef.current = true;
             currentActionGridRef.current = grid.map(row => [...row]);
 
-            // 🚀 核心逻辑更新：直线与所有的形状工具，共享“起点记录”逻辑
             if (activeTool === 'line' || activeTool.startsWith('shape-')) {
                 startPosRef.current = { x: gx, y: gy }; previousLinePointsRef.current = [];
             } else {
@@ -296,15 +304,13 @@ const DiyCanvas = ({ diyHook, activeTool, setActiveTool, activeColorId, setActiv
         if (gy >= 0 && gy < boardSize.h && gx >= 0 && gx < boardSize.w) {
             const targetColorObj = activeTool === 'eraser' ? null : MARD_PALETTE.find(c => c.id === activeColorId);
             
-            // 🚀 核心逻辑更新：直线与形状工具拖拽预览算法
             if (activeTool === 'line' || activeTool.startsWith('shape-')) {
                 const start = startPosRef.current;
                 
-                // 根据当前工具，自动调度对应的图形算法
                 let basePoints = [];
                 if (activeTool === 'line') basePoints = getBresenhamLine(start.x, start.y, gx, gy);
                 else {
-                    const shapeType = activeTool.split('-')[1]; // 'rect', 'circle', 'triangle', 'star'
+                    const shapeType = activeTool.split('-')[1];
                     basePoints = getShapePoints(shapeType, start.x, start.y, gx, gy);
                 }
 
@@ -317,10 +323,12 @@ const DiyCanvas = ({ diyHook, activeTool, setActiveTool, activeColorId, setActiv
                     });
                 }
                 
-                // 将上一帧拖出来的形状擦掉，并把新坐标画上去，利用离屏合成技术实现 0 延迟拖拽预览！
-                previousLinePointsRef.current.forEach(pt => { drawCellOnBuffers(pt.x, pt.y, currentActionGridRef.current[pt.y][pt.x]); });
-                allPoints.forEach(pt => { drawCellOnBuffers(pt.x, pt.y, targetColorObj); });
+                // 🚀 核心修复：手指拖拽时，关闭单个格子的自动合成。全部画完后统一合成 1 次！
+                previousLinePointsRef.current.forEach(pt => { drawCellOnBuffers(pt.x, pt.y, currentActionGridRef.current[pt.y][pt.x], false); });
+                allPoints.forEach(pt => { drawCellOnBuffers(pt.x, pt.y, targetColorObj, false); });
                 previousLinePointsRef.current = allPoints;
+                
+                composeMainCanvas(); // 拖拽一帧只合成一次，告别卡顿！
             } else {
                 executeDraw(gx, gy, targetColorObj, currentActionGridRef.current);
             }
@@ -347,10 +355,7 @@ const DiyCanvas = ({ diyHook, activeTool, setActiveTool, activeColorId, setActiv
     const getCursorStyle = () => {
         if (activeTool === 'eraser') return `url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/></svg>') 0 24, auto`;
         if (activeTool === 'fill') return `url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.22 8.54L15.46 4.78a2 2 0 0 0-2.83 0L3 14.41l3.59 3.59L19.22 8.54z"/><path d="M14 6l4 4"/><path d="M2 22h20"/><path d="M15 15l-4-4"/></svg>') 0 24, auto`;
-        
-        // 🚀 确保形状工具也使用十字准星
         if (activeTool === 'line' || activeTool.startsWith('shape-')) return 'crosshair';
-        
         if (activeTool === 'picker') return `url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3 3"/><path d="M19.3 5.3a2.4 2.4 0 0 0-3.4 0l-1.3 1.3 3.4 3.4 1.3-1.3a2.4 2.4 0 0 0 0-3.4Z"/></svg>') 0 24, auto`;
         if (activeTool === 'pen') {
             const hex = MARD_PALETTE.find(c => c.id === activeColorId)?.rgb || [100,100,100];
