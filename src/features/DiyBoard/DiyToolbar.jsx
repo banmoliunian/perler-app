@@ -8,7 +8,6 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
     const [isShapeMenuOpen, setIsShapeMenuOpen] = useState(false);
     const [lastShape, setLastShape] = useState('shape-rect'); 
 
-    // === 🚀 修复 2：优化历史色号排序，让当前选中的色号永远排在第一位，即插即用 ===
     const usedColorIds = useMemo(() => {
         const ids = new Set();
         if (activeColorId) ids.add(activeColorId); 
@@ -47,7 +46,8 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
             {/* === 第一行：绘画工具集 + 主色块 === */}
             <div className="flex flex-row md:flex-col justify-between md:justify-start items-center p-2 border-b border-slate-100 md:border-none w-full relative">
                 
-                <div className="flex flex-row md:grid md:grid-cols-2 gap-1.5 md:gap-2 flex-1 justify-start md:justify-start overflow-x-auto scrollbar-none pr-2 md:pr-0 transition-all duration-300 relative">
+                {/* 🚀 终极修复 1：增加 min-w-0 强制允许容器收缩，彻底解决被挤破屏幕且无法滚动的问题！ */}
+                <div className="flex flex-row md:grid md:grid-cols-2 gap-1.5 md:gap-2 flex-1 min-w-0 justify-start md:justify-start overflow-x-auto scrollbar-none pr-2 md:pr-0 transition-all duration-300 relative">
                     {!isShapeMenuOpen ? (
                         <>
                             <ToolButton id="move" icon={Hand} title="抓手 (平移画布)" label="抓手" />
@@ -99,10 +99,11 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
             </div>
 
             {/* === 第二行：高级操作 + 历史色板 === */}
-            <div className="flex flex-row md:flex-col justify-between md:justify-start items-center p-2 w-full bg-slate-50 md:bg-transparent flex-1">
+            {/* 🚀 终极修复 2：废弃移动端 50/50 割裂布局！整行合并为单一横向滚动轨道 (overflow-x-auto)，滑动体验拉满 */}
+            <div className="flex flex-row md:flex-col justify-start md:justify-start items-center p-2 w-full bg-slate-50 md:bg-transparent overflow-x-auto scrollbar-none">
                 
-                {/* 🚀 修复 3：统一改为 justify-start，杜绝移动端被挤出屏幕边缘的惨剧 */}
-                <div className="flex flex-row md:grid md:grid-cols-2 gap-1.5 md:gap-2 flex-1 justify-start md:justify-start overflow-x-auto scrollbar-none pr-2 md:pr-0">
+                {/* 辅助操作组 (添加 shrink-0 保证按钮绝不变形) */}
+                <div className="flex flex-row md:grid md:grid-cols-2 gap-1.5 md:gap-2 shrink-0">
                     <ToolButton isToggle isActiveOverride={isSymmetry} onClickOverride={() => setIsSymmetry(!isSymmetry)} icon={Columns2} title="水平对称模式" label="对称" />
                     <ToolButton isToggle={false} isActiveOverride={false} onClickOverride={toggleMirror} icon={FlipHorizontal} title="一键镜像翻转画布" label="镜像" />
                     
@@ -113,10 +114,10 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
                     <ToolButton isToggle isActiveOverride={false} onClickOverride={triggerZoomReset} icon={Focus} title="复位视角" label="复位" />
                 </div>
 
-                <div className="w-px h-6 md:w-full md:h-px bg-slate-200 mx-2 md:my-2 shrink-0"></div>
+                <div className="w-px h-6 md:w-full md:h-px bg-slate-200 mx-3 md:my-2 shrink-0"></div>
 
-                {/* 历史记录颜色 */}
-                <div className="flex flex-row md:grid md:grid-cols-2 gap-2 md:gap-3 flex-1 justify-start md:justify-center items-center place-items-center overflow-x-auto scrollbar-none pr-1 md:pr-0">
+                {/* 历史记录颜色 (添加 shrink-0 保证色块绝不变形) */}
+                <div className="flex flex-row md:grid md:grid-cols-2 gap-2 md:gap-3 shrink-0 items-center justify-center">
                     {usedColorIds.map((id, index) => {
                         const colorObj = MARD_PALETTE.find(c => c.id === id);
                         if (!colorObj) return null;
@@ -125,7 +126,6 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
                             <button
                                 key={id}
                                 onClick={() => { setActiveColorId(id); if (activeTool === 'move' || activeTool === 'eraser') setActiveTool('pen'); }}
-                                // 🚀 修复 4：利用 hidden md:flex 强行让手机端只显示 3 个近期使用色块，PC端显示全部！
                                 className={`w-7 h-7 md:w-full md:aspect-square rounded-full border-2 shadow-sm transition-all shrink-0 items-center justify-center ${isSelected ? 'border-indigo-500 scale-110' : 'border-slate-200 hover:scale-105 hover:border-indigo-300'} ${index >= 3 ? 'hidden md:flex' : 'flex'}`}
                                 style={{ backgroundColor: `rgb(${colorObj.rgb.join(',')})` }}
                             >
