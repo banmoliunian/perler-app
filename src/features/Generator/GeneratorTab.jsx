@@ -22,7 +22,6 @@ const GeneratorTab = ({
         toggleMirror
     } = generatorHook;
 
-    // UI 视觉状态
     const [showGrid, setShowGrid] = useState(true);
     const [showBeadId, setShowBeadId] = useState(true);
     const [addWatermark, setAddWatermark] = useState(true);
@@ -45,12 +44,14 @@ const GeneratorTab = ({
         return () => { if (cleanup) cleanup(); };
     }, [attachZoomGestures]);
 
-    // 主画布渲染逻辑 (带图例)
+    // === 🚀 彻底优化的主画布渲染逻辑 ===
     const drawMainCanvas = useCallback(() => {
         const targetRef = canvasRef;
         if (!patternGrid || !targetRef.current) return;
         const canvas = targetRef.current;
-        const ctx = canvas.getContext('2d');
+        
+        // 🚀 优化 0: 关闭 alpha 通道，告诉浏览器此 Canvas 不透明，加速底层混合计算
+        const ctx = canvas.getContext('2d', { alpha: false }); 
         const beadHeight = patternGrid.length;
         if (beadHeight === 0) return;
         const beadWidth = patternGrid[0].length;
@@ -75,72 +76,99 @@ const GeneratorTab = ({
         canvas.height = canvasH;
         setCanvasPhysicalSize({ w: canvasW, h: canvasH });
 
+        // 背景打底
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         drawCheckerboard(ctx, axisOffset, axisOffset, gridW, gridH);
 
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = 'bold 11px Arial';
+        // 🚀 核心优化 1：离屏 Canvas (Sprite) 预渲染文字
+        // 为当前用到的几十个色号各自生成一个带有文字的微型 Canvas (字帖)
+        const textSprites = {};
+        if (showBeadId) {
+            colorStats.forEach(color => {
+                const sprite = document.createElement('canvas');
+                sprite.width = cellSize;
+                sprite.height = cellSize;
+                const sCtx = sprite.getContext('2d');
+                sCtx.textAlign = 'center';
+                sCtx.textBaseline = 'middle';
+                sCtx.font = 'bold 11px Arial';
+                const luma = 0.299 * color.rgb[0] + 0.587 * color.rgb[1] + 0.114 * color.rgb[2];
+                sCtx.fillStyle = luma < 128 ? '#ffffff' : '#000000';
+                sCtx.fillText(color.id, cellSize / 2, cellSize / 2);
+                textSprites[color.id] = sprite;
+            });
+        }
 
+        // 🚀 核心优化 2：批量渲染色块，用 drawImage 贴图代替 fillText
         for (let y = 0; y < beadHeight; y++) {
             for (let x = 0; x < beadWidth; x++) {
                 const color = patternGrid[y][x];
                 if (!color) continue;
                 const px = axisOffset + x * cellSize;
                 const py = axisOffset + y * cellSize;
+                
                 ctx.fillStyle = `rgb(${color.rgb.join(',')})`;
                 ctx.fillRect(px, py, cellSize, cellSize);
 
-                if (showBeadId) {
-                    const luma = 0.299 * color.rgb[0] + 0.587 * color.rgb[1] + 0.114 * color.rgb[2];
-                    ctx.fillStyle = luma < 128 ? '#ffffff' : '#000000';
-                    ctx.fillText(color.id, px + cellSize / 2, py + cellSize / 2);
+                // drawImage 走 GPU 位图拷贝，比让 CPU 实时渲染矢量文字快上百倍！
+                if (showBeadId && textSprites[color.id]) {
+                    ctx.drawImage(textSprites[color.id], px, py);
                 }
             }
         }
 
+        // 🚀 核心优化 3：将网格线的绘制分层打包 (Path Batching)
+        // 摒弃 200 次繁琐的 stroke() 调用，全量打包后只进行 3 次 stroke()
         if (showGrid) {
             ctx.font = '10px Arial';
+            ctx.fillStyle = '#666666';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const normalPath = new Path2D();
+            const dashPath = new Path2D();
+            const boldPath = new Path2D();
+
             for (let x = 0; x <= beadWidth; x++) {
                 const px = axisOffset + x * cellSize;
-                ctx.beginPath();
-                ctx.moveTo(px + 0.5, axisOffset + 0.5);
-                ctx.lineTo(px + 0.5, axisOffset + gridH + 0.5);
-                if (x % 10 === 0) {
-                    ctx.setLineDash([]); ctx.strokeStyle = 'rgba(79, 70, 229, 0.9)'; ctx.lineWidth = 2;
-                } else if (x % 5 === 0) {
-                    ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(79, 70, 229, 0.8)'; ctx.lineWidth = 1.5;
-                } else {
-                    ctx.setLineDash([]); ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1;
-                }
-                ctx.stroke(); ctx.setLineDash([]);
+                const p = (x % 10 === 0) ? boldPath : (x % 5 === 0) ? dashPath : normalPath;
+                p.moveTo(px + 0.5, axisOffset + 0.5);
+                p.lineTo(px + 0.5, axisOffset + gridH + 0.5);
 
                 if (x < beadWidth) {
-                    ctx.fillStyle = '#666666';
                     ctx.fillText(x + 1, px + cellSize / 2, axisOffset - 10);
                 }
             }
 
             for (let y = 0; y <= beadHeight; y++) {
                 const py = axisOffset + y * cellSize;
-                ctx.beginPath();
-                ctx.moveTo(axisOffset + 0.5, py + 0.5);
-                ctx.lineTo(axisOffset + gridW + 0.5, py + 0.5);
-                if (y % 10 === 0) {
-                    ctx.setLineDash([]); ctx.strokeStyle = 'rgba(79, 70, 229, 0.9)'; ctx.lineWidth = 2;
-                } else if (y % 5 === 0) {
-                    ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(79, 70, 229, 0.8)'; ctx.lineWidth = 1.5;
-                } else {
-                    ctx.setLineDash([]); ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1;
-                }
-                ctx.stroke(); ctx.setLineDash([]);
+                const p = (y % 10 === 0) ? boldPath : (y % 5 === 0) ? dashPath : normalPath;
+                p.moveTo(axisOffset + 0.5, py + 0.5);
+                p.lineTo(axisOffset + gridW + 0.5, py + 0.5);
 
                 if (y < beadHeight) {
-                    ctx.fillStyle = '#666666';
                     ctx.fillText(y + 1, axisOffset - 15, py + cellSize / 2);
                 }
             }
+
+            // 批量渲染普通线
+            ctx.setLineDash([]);
+            ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+            ctx.lineWidth = 1;
+            ctx.stroke(normalPath);
+
+            // 批量渲染虚线
+            ctx.setLineDash([4, 4]);
+            ctx.strokeStyle = 'rgba(79, 70, 229, 0.8)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke(dashPath);
+
+            // 批量渲染主刻度线
+            ctx.setLineDash([]);
+            ctx.strokeStyle = 'rgba(79, 70, 229, 0.9)';
+            ctx.lineWidth = 2;
+            ctx.stroke(boldPath);
         }
 
         // 绘制底部图例
@@ -230,8 +258,7 @@ const GeneratorTab = ({
 
                 {/* 1. 照片上传与裁剪 */}
                 <div>
-                    <label className="block text-sm font-bold text-slate-800 mb-2">1. 选择待转换的照片</label>
-                    {/* === 🚀 新增：AI 处理提示语，采用浅色气泡设计 === */}
+                    <label className="block text-sm font-bold text-slate-800 mb-1.5">1. 选择待转换的照片</label>
                     <p className="text-[10px] md:text-xs text-indigo-500/90 mb-3 font-medium leading-snug bg-indigo-50/50 p-2 rounded-lg border border-indigo-100/50">
                         💡 进阶技巧：推荐先使用 AI 工具（如豆包）并添加关键词“<b className="text-indigo-600">像素风</b>”预处理原图，再上传转换效果更完美！
                     </p>
@@ -310,7 +337,6 @@ const GeneratorTab = ({
                                             <input type="range" min="1" max="2" step="0.1" value={generatorHook.saturation} onChange={(e) => generatorHook.setSaturation(parseFloat(e.target.value))} className="w-full h-1 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
                                         </div>
 
-                                        {/* === 🚀 新增：亮度匹配偏移 🚀 === */}
                                         <div className="space-y-1.5">
                                             <div className="flex justify-between items-center text-xs">
                                                 <span className="text-slate-600 font-medium" title="正数会让算法寻找更亮的豆子，负数会寻找更暗的豆子">全局亮度匹配 (更换明暗色号)</span>
@@ -319,7 +345,6 @@ const GeneratorTab = ({
                                             <input type="range" min="-20" max="20" step="1" value={generatorHook.brightnessOffset} onChange={(e) => generatorHook.setBrightnessOffset(parseInt(e.target.value))} className="w-full h-1 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-500" />
                                         </div>
 
-                                        {/* === 🚀 新增：暗部线稿保护阈值拉杆 🚀 === */}
                                         {generatorHook.ditherMode === 'none' && (
                                             <div className="space-y-1.5 bg-indigo-50 p-2.5 rounded-lg border border-indigo-100">
                                                 <div className="flex justify-between items-center text-xs">
@@ -494,10 +519,8 @@ const GeneratorTab = ({
             <div className="lg:col-span-3 bg-white p-3 md:p-5 rounded-xl md:rounded-2xl shadow-sm border border-slate-200 min-h-[400px] md:min-h-[500px] flex flex-col relative overflow-hidden">
                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-400 to-violet-400"></div>
 
-                {/* === 重构后的顶部 Header 区域 === */}
                 <div className="flex flex-col mb-3 md:mb-4 shrink-0 gap-2 relative">
 
-                    {/* 第一行：标题与操作按钮严格保持在同一水平线 */}
                     <div className="flex items-center justify-between w-full">
                         <h2 className="text-base md:text-lg font-bold text-slate-800 flex items-center shrink-0">
                             <ImageIcon className="w-4 h-4 md:w-5 md:h-5 mr-1.5 md:mr-2 text-indigo-500" />
@@ -529,7 +552,6 @@ const GeneratorTab = ({
                         )}
                     </div>
 
-                    {/* 第二行：提示小气泡（仅在生成图纸后显示） */}
                     {patternGrid && (
                         <div className="bg-amber-50/80 border border-amber-100 px-2.5 py-1.5 rounded-lg w-fit flex items-center mt-0.5">
                             <span className="text-[10px] md:text-xs text-amber-600 font-medium flex items-center">
@@ -568,16 +590,12 @@ const GeneratorTab = ({
                 </div>
             </div>
 
-            {/* 全屏超级画板弹窗挂载 */}
             {isSuperEditMode && (
                 <SuperBoard
-                    // 注意：现在我们正确地把整个 hook 传给它了！
                     generatorHook={generatorHook}
                     onClose={() => setIsSuperEditMode(false)}
                     onSave={() => {
-                        // 在保存时，把精细编辑里涂好的格子，全部拿回主图纸上
                         generatorHook.setPatternGrid(generatorHook.editGrid.map(row => [...row]));
-                        // 顺便往主页面的撤销历史里记一笔
                         generatorHook.setHistory(prev => {
                             const newHistory = [...prev, generatorHook.editGrid.map(row => [...row])];
                             if (newHistory.length > 30) newHistory.shift();
