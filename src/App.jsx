@@ -47,18 +47,48 @@ export default function App() {
     }
   };
 
-  const handleImageUpload = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        setCropperSrc(reader.result);
-        setShowCropper(true);
-      };
-      reader.readAsDataURL(file);
-    }
-    e.target.value = null;
+// === 🚀 优化 1：OOM 极限防御，拦截超大图片并在前端强制压缩 ===
+const handleImageUpload = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = (event) => {
+    const img = new Image();
+    img.onload = () => {
+      // 拼豆图纸极限也就 200，前端 1000px 的采样率已经绝对溢出了
+      const MAX_SIZE = 1000; 
+      let width = img.width;
+      let height = img.height;
+
+      // 如果图片超大，强行等比缩放到 1000px 以内
+      if (width > MAX_SIZE || height > MAX_SIZE) {
+        if (width > height) {
+          height = Math.round((height * MAX_SIZE) / width);
+          width = MAX_SIZE;
+        } else {
+          width = Math.round((width * MAX_SIZE) / height);
+          height = MAX_SIZE;
+        }
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+
+      // 使用 JPEG 格式和 0.85 质量压缩，瞬间将十几兆的图片压成几十 KB！
+      // 这将极大减少裁剪器和后续算法的内存负担，杜绝闪退
+      const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      setCropperSrc(compressedDataUrl);
+      setShowCropper(true);
+    };
+    img.src = event.target.result;
   };
+  reader.readAsDataURL(file);
+  e.target.value = null;
+};
 
   const [colorPickerConfig, setColorPickerConfig] = useState({
     isOpen: false, mode: 'exclude', searchQuery: '', tempSelectedColors: [], callback: null
