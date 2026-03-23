@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { Hand, Pencil, Eraser, PaintBucket, Plus, Palette, Minus, Wand2, Focus, Pipette, FlipHorizontal, Columns2, Square, Circle, Triangle, Star, Eye, EyeOff, Trash2, Shapes, ChevronLeft } from 'lucide-react';
+// 🚀 新增引入 SquareDashed (虚线框) 图标
+import { Hand, Pencil, Eraser, PaintBucket, Plus, Palette, Minus, Wand2, Focus, Pipette, FlipHorizontal, Columns2, Square, Circle, Triangle, Star, Eye, EyeOff, Trash2, Shapes, ChevronLeft, SquareDashed } from 'lucide-react';
 import { MARD_PALETTE } from '../../constants/colors';
 
 const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActiveColorId, openColorPicker, toggleMirror, isPreviewMode, setIsPreviewMode, onClearRequest }) => {
@@ -43,14 +44,14 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
     return (
         <div className="w-full md:w-32 bg-white border-t md:border-t-0 md:border-r border-slate-200 shadow-[0_-5px_15px_rgba(0,0,0,0.03)] flex flex-col z-20 shrink-0 md:h-full md:overflow-y-auto pb-safe">
             
-            {/* === 第一行：绘画工具集 + 主色块 === */}
             <div className="flex flex-row md:flex-col justify-between md:justify-start items-center p-2 border-b border-slate-100 md:border-none w-full relative">
                 
-                {/* 🚀 终极修复 1：增加 min-w-0 强制允许容器收缩，彻底解决被挤破屏幕且无法滚动的问题！ */}
                 <div className="flex flex-row md:grid md:grid-cols-2 gap-1.5 md:gap-2 flex-1 min-w-0 justify-start md:justify-start overflow-x-auto scrollbar-none pr-2 md:pr-0 transition-all duration-300 relative">
                     {!isShapeMenuOpen ? (
                         <>
                             <ToolButton id="move" icon={Hand} title="抓手 (平移画布)" label="抓手" />
+                            {/* 🚀 新增：选区工具入口 */}
+                            <ToolButton id="select" icon={SquareDashed} title="选框移动 (框选后拖拽移动)" label="选区" />
                             <ToolButton id="picker" icon={Pipette} title="吸色 (吸取画布已有颜色)" label="吸色" />
                             <ToolButton id="pen" icon={Pencil} title="画笔 (绘制像素点)" label="画笔" />
                             <ToolButton id="line" icon={Minus} title="直线 (绘制两点间直线)" label="直线" />
@@ -98,11 +99,8 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
                 </div>
             </div>
 
-            {/* === 第二行：高级操作 + 历史色板 === */}
-            {/* 🚀 终极修复 2：废弃移动端 50/50 割裂布局！整行合并为单一横向滚动轨道 (overflow-x-auto)，滑动体验拉满 */}
             <div className="flex flex-row md:flex-col justify-start md:justify-start items-center p-2 w-full bg-slate-50 md:bg-transparent overflow-x-auto scrollbar-none">
                 
-                {/* 辅助操作组 (添加 shrink-0 保证按钮绝不变形) */}
                 <div className="flex flex-row md:grid md:grid-cols-2 gap-1.5 md:gap-2 shrink-0">
                     <ToolButton isToggle isActiveOverride={isSymmetry} onClickOverride={() => setIsSymmetry(!isSymmetry)} icon={Columns2} title="水平对称模式" label="对称" />
                     <ToolButton isToggle={false} isActiveOverride={false} onClickOverride={toggleMirror} icon={FlipHorizontal} title="一键镜像翻转画布" label="镜像" />
@@ -116,7 +114,6 @@ const DiyToolbar = ({ diyHook, activeTool, setActiveTool, activeColorId, setActi
 
                 <div className="w-px h-6 md:w-full md:h-px bg-slate-200 mx-3 md:my-2 shrink-0"></div>
 
-                {/* 历史记录颜色 (添加 shrink-0 保证色块绝不变形) */}
                 <div className="flex flex-row md:grid md:grid-cols-2 gap-2 md:gap-3 shrink-0 items-center justify-center">
                     {usedColorIds.map((id, index) => {
                         const colorObj = MARD_PALETTE.find(c => c.id === id);
