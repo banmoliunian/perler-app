@@ -1,14 +1,15 @@
-import React, { useRef, useEffect, useState, useMemo, useCallback } from 'react';
-// 引入新增的 Hand (抓手) 图标
-import { Pencil, Eraser, PaintBucket, Undo, Redo, Save, X, Palette, Wand2, Focus, Hand } from 'lucide-react';
+import React, { useRef, useEffect, useState, useCallback } from 'react';
+// 🚀 新增引入 Eye, EyeOff, Pipette 图标
+import { Pencil, Eraser, PaintBucket, Undo, Redo, Save, Palette, Wand2, Focus, Hand, Eye, EyeOff, Pipette } from 'lucide-react';
 import { useCanvasZoom } from '../../hooks/useCanvasZoom';
 import { MARD_PALETTE } from '../../constants/colors';
 import { drawCheckerboard } from '../../utils/canvasUtils';
+// 🚀 新增引入高级色彩对比工具，用于底图吸色匹配
+import { rgbToLab, colorDistanceLab, PALETTE_WITH_LAB } from '../../utils/colorUtils';
 
 const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
-    const { editGrid, setEditGrid, editHistoryIndex, editHistory, pushEditHistory, undoEdit, redoEdit, fillEditArea, applyStroke, zoomResetTrigger, triggerZoomReset } = generatorHook;
+    const { imageSrc, editGrid, setEditGrid, editHistoryIndex, editHistory, pushEditHistory, undoEdit, redoEdit, fillEditArea, applyStroke, zoomResetTrigger, triggerZoomReset } = generatorHook;
 
-    // 默认工具依然是画笔
     const [activeTool, setActiveTool] = useState('pen');
     const [activeColorId, setActiveColorId] = useState('H7');
     const activeColorObj = MARD_PALETTE.find(c => c.id === activeColorId);
@@ -19,8 +20,16 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
     const currentActionGridRef = useRef(null);
 
     const [canvasPhysicalSize, setCanvasPhysicalSize] = useState({ w: 0, h: 0 });
-
     const { zoomValue, setZoomValue, isPinching, attachZoomGestures } = useCanvasZoom(canvasPhysicalSize);
+
+    // === 🚀 核心重构：引入离屏渲染架构，防止橡皮擦破坏底图 ===
+    const layerGridRef = useRef(document.createElement('canvas'));
+    const layerTraceRef = useRef(document.createElement('canvas'));
+    const layerBeadRef = useRef(document.createElement('canvas'));
+
+    // === 🚀 新增：底图拓印状态与对象 ===
+    const [showTrace, setShowTrace] = useState(true);
+    const [traceImgObj, setTraceImgObj] = useState(null);
 
     useEffect(() => {
         const cleanup = attachZoomGestures(scrollRef.current, canvasRef);
@@ -35,46 +44,43 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
         if (zoomResetTrigger > 0) setZoomValue('fit');
     }, [zoomResetTrigger, setZoomValue]);
 
-    const redrawFullCanvas = useCallback(() => {
-        // ... 之前的重绘逻辑保持不变 ...
-        if (!editGrid || editGrid.length === 0 || !canvasRef.current) return;
-        const canvas = canvasRef.current;
-        const ctx = canvas.getContext('2d');
-        const beadHeight = editGrid.length;
-        const beadWidth = editGrid[0].length;
+    // 初始化加载底图对象
+    useEffect(() => {
+        if (imageSrc) {
+            const img = new Image();
+            img.onload = () => setTraceImgObj(img);
+            img.src = imageSrc;
+        } else {
+            setTraceImgObj(null);
+        }
+    }, [imageSrc]);
 
-        const cellSize = 16;
-        const axisOffset = 20;
-        const gridW = beadWidth * cellSize;
-        const gridH = beadHeight * cellSize;
+    const beadHeight = editGrid?.length || 0;
+    const beadWidth = editGrid?.[0]?.length || 0;
 
-        const canvasW = gridW + axisOffset + 20;
-        const canvasH = axisOffset + gridH + 20;
+    // 1. 初始化尺寸并渲染静态网格层 (极少变化)
+    useEffect(() => {
+        if (beadHeight === 0 || beadWidth === 0) return;
+        const cellSize = 16; const axisOffset = 20;
+        const gridW = beadWidth * cellSize; const gridH = beadHeight * cellSize;
+        const canvasW = gridW + axisOffset + 20; const canvasH = axisOffset + gridH + 20;
 
-        canvas.width = canvasW; canvas.height = canvasH;
         setCanvasPhysicalSize({ w: canvasW, h: canvasH });
-
-        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-        drawCheckerboard(ctx, axisOffset, axisOffset, gridW, gridH);
-
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 8px Arial';
-
-        for (let y = 0; y < beadHeight; y++) {
-            for (let x = 0; x < beadWidth; x++) {
-                const color = editGrid[y]?.[x];
-                if (!color) continue;
-                const px = axisOffset + x * cellSize;
-                const py = axisOffset + y * cellSize;
-
-                ctx.fillStyle = `rgb(${color.rgb.join(',')})`; ctx.fillRect(px, py, cellSize, cellSize);
-
-                const luma = 0.299 * color.rgb[0] + 0.587 * color.rgb[1] + 0.114 * color.rgb[2];
-                ctx.fillStyle = luma < 128 ? '#ffffff' : '#000000';
-                ctx.fillText(color.id, px + cellSize / 2, py + cellSize / 2);
-            }
+        
+        if (canvasRef.current) {
+            canvasRef.current.width = canvasW; canvasRef.current.height = canvasH;
         }
 
-        ctx.font = '9px Arial';
+        [layerGridRef.current, layerTraceRef.current, layerBeadRef.current].forEach(canvas => {
+            canvas.width = canvasW; canvas.height = canvasH;
+        });
+
+        // 绘制网格背景
+        const ctx = layerGridRef.current.getContext('2d', { alpha: false });
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvasW, canvasH);
+        drawCheckerboard(ctx, axisOffset, axisOffset, gridW, gridH);
+
+        ctx.font = '9px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         for (let x = 0; x <= beadWidth; x++) {
             const px = axisOffset + x * cellSize;
             ctx.beginPath(); ctx.moveTo(px + 0.5, axisOffset + 0.5); ctx.lineTo(px + 0.5, axisOffset + gridH + 0.5);
@@ -91,38 +97,91 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
             ctx.stroke();
             if (y < beadHeight) { ctx.fillStyle = '#666666'; ctx.fillText(y + 1, axisOffset - 12, py + cellSize / 2); }
         }
-    }, [editGrid]);
+    }, [beadHeight, beadWidth]);
 
-    useEffect(() => { redrawFullCanvas(); }, [redrawFullCanvas]);
-
-    const drawCellOnCanvas = (gx, gy, colorObj) => {
-        // ... 之前的代码不变 ...
-        const canvas = canvasRef.current;
-        if (!canvas) return;
+    // 2. 渲染底图拓印层
+    useEffect(() => {
+        if (beadHeight === 0 || beadWidth === 0) return;
+        const canvas = layerTraceRef.current;
         const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (traceImgObj && showTrace) {
+            ctx.save();
+            ctx.globalAlpha = 0.45; // 底图透明度
+            const cellSize = 16; const axisOffset = 20;
+            const gridW = beadWidth * cellSize; const gridH = beadHeight * cellSize;
+            const imgRatio = traceImgObj.width / traceImgObj.height;
+            const gridRatio = gridW / gridH;
+
+            let drawW, drawH, drawX, drawY;
+            if (imgRatio > gridRatio) { drawW = gridW; drawH = gridW / imgRatio; drawX = axisOffset; drawY = axisOffset + (gridH - drawH) / 2; } 
+            else { drawH = gridH; drawW = gridH * imgRatio; drawY = axisOffset; drawX = axisOffset + (gridW - drawW) / 2; }
+            
+            ctx.drawImage(traceImgObj, drawX, drawY, drawW, drawH);
+            ctx.restore();
+        }
+    }, [beadHeight, beadWidth, traceImgObj, showTrace]);
+
+    // 3. 渲染拼豆层 (全量更新)
+    const redrawBeads = useCallback(() => {
+        if (!editGrid || editGrid.length === 0) return;
+        const ctx = layerBeadRef.current.getContext('2d');
+        ctx.clearRect(0, 0, layerBeadRef.current.width, layerBeadRef.current.height);
+
+        const cellSize = 16, axisOffset = 20;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 8px Arial';
+
+        for (let y = 0; y < beadHeight; y++) {
+            for (let x = 0; x < beadWidth; x++) {
+                const color = editGrid[y]?.[x];
+                if (!color) continue;
+                const px = axisOffset + x * cellSize;
+                const py = axisOffset + y * cellSize;
+                ctx.fillStyle = `rgb(${color.rgb.join(',')})`; ctx.fillRect(px, py, cellSize, cellSize);
+                const luma = 0.299 * color.rgb[0] + 0.587 * color.rgb[1] + 0.114 * color.rgb[2];
+                ctx.fillStyle = luma < 128 ? '#ffffff' : '#000000';
+                ctx.fillText(color.id, px + cellSize / 2, py + cellSize / 2);
+            }
+        }
+    }, [editGrid, beadHeight, beadWidth]);
+
+    useEffect(() => { redrawBeads(); }, [redrawBeads]);
+
+    // 4. 终极合成：将三个离屏图层压扁渲染到主屏幕
+    const composeMainCanvas = useCallback(() => {
+        if (!canvasRef.current) return;
+        if (canvasRef.current.width !== layerGridRef.current.width || canvasRef.current.height !== layerGridRef.current.height) {
+            canvasRef.current.width = layerGridRef.current.width;
+            canvasRef.current.height = layerGridRef.current.height;
+        }
+        const ctx = canvasRef.current.getContext('2d', { alpha: false });
+        ctx.drawImage(layerGridRef.current, 0, 0);
+        ctx.drawImage(layerTraceRef.current, 0, 0);
+        ctx.drawImage(layerBeadRef.current, 0, 0);
+    }, []);
+
+    useEffect(() => { composeMainCanvas(); }, [beadHeight, beadWidth, showTrace, traceImgObj, editGrid, composeMainCanvas, canvasPhysicalSize]);
+
+    // ==========================================
+    // 绘画逻辑：局部更新离屏缓冲，再合成
+    // ==========================================
+    const drawCellOnCanvas = (gx, gy, colorObj) => {
+        const beadCtx = layerBeadRef.current.getContext('2d');
         const cellSize = 16, axisOffset = 20;
         const px = axisOffset + gx * cellSize, py = axisOffset + gy * cellSize;
 
-        drawCheckerboard(ctx, px, py, cellSize, cellSize);
+        // 仅在拼豆层擦除旧颜色，底图与网格丝毫不受影响
+        beadCtx.clearRect(px, py, cellSize, cellSize);
 
         if (colorObj) {
-            ctx.fillStyle = `rgb(${colorObj.rgb.join(',')})`; ctx.fillRect(px, py, cellSize, cellSize);
+            beadCtx.fillStyle = `rgb(${colorObj.rgb.join(',')})`; beadCtx.fillRect(px, py, cellSize, cellSize);
             const luma = 0.299 * colorObj.rgb[0] + 0.587 * colorObj.rgb[1] + 0.114 * colorObj.rgb[2];
-            ctx.fillStyle = luma < 128 ? '#ffffff' : '#000000';
-            ctx.font = 'bold 8px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillText(colorObj.id, px + cellSize / 2, py + cellSize / 2);
+            beadCtx.fillStyle = luma < 128 ? '#ffffff' : '#000000';
+            beadCtx.font = 'bold 8px Arial'; beadCtx.textAlign = 'center'; beadCtx.textBaseline = 'middle';
+            beadCtx.fillText(colorObj.id, px + cellSize / 2, py + cellSize / 2);
         }
-
-        const drawLine = (x1, y1, x2, y2, isMajor) => {
-            ctx.beginPath(); ctx.moveTo(x1 + 0.5, y1 + 0.5); ctx.lineTo(x2 + 0.5, y2 + 0.5);
-            ctx.lineWidth = isMajor === 10 ? 2 : (isMajor === 5 ? 1.5 : 1);
-            ctx.strokeStyle = isMajor === 10 ? 'rgba(79, 70, 229, 0.9)' : (isMajor === 5 ? 'rgba(79, 70, 229, 0.8)' : 'rgba(0,0,0,0.25)');
-            ctx.stroke();
-        };
-        drawLine(px, py, px + cellSize, py, gy % 10 === 0 ? 10 : (gy % 5 === 0 ? 5 : 1));
-        drawLine(px, py + cellSize, px + cellSize, py + cellSize, (gy + 1) % 10 === 0 ? 10 : ((gy + 1) % 5 === 0 ? 5 : 1));
-        drawLine(px, py, px, py + cellSize, gx % 10 === 0 ? 10 : (gx % 5 === 0 ? 5 : 1));
-        drawLine(px + cellSize, py, px + cellSize, py + cellSize, (gx + 1) % 10 === 0 ? 10 : ((gx + 1) % 5 === 0 ? 5 : 1));
+        composeMainCanvas();
     };
 
     const getGridCoordsFromEvent = (e) => {
@@ -140,7 +199,6 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
     };
 
     const handlePointerDown = (e) => {
-        // === 拦截抓手工具的下笔 ===
         if (activeTool === 'move' || !editGrid || editGrid.length === 0) return;
         if (!e.isPrimary) return;
         if (e.cancelable) e.preventDefault();
@@ -150,8 +208,54 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
         if (!coords) return;
         const { gx, gy } = coords;
 
-        const beadHeight = editGrid.length; const beadWidth = editGrid[0].length;
         if (gy >= 0 && gy < beadHeight && gx >= 0 && gx < beadWidth) {
+            
+            // === 🚀 核心重构：超级吸色笔逻辑 ===
+            if (activeTool === 'picker') {
+                // 1. 如果该位置有拼豆，直接吸取拼豆颜色
+                if (editGrid[gy][gx]) {
+                    setActiveColorId(editGrid[gy][gx].id);
+                    setActiveTool('pen'); 
+                    return;
+                }
+                // 2. 如果该位置是空的且开启了底图，智能吸取并匹配底图颜色
+                if (traceImgObj && showTrace) {
+                    const cellSize = 16; const axisOffset = 20;
+                    const gridW = beadWidth * cellSize, gridH = beadHeight * cellSize;
+                    const imgRatio = traceImgObj.width / traceImgObj.height, gridRatio = gridW / gridH;
+                    let drawW, drawH, drawX, drawY;
+                    if (imgRatio > gridRatio) { drawW = gridW; drawH = gridW / imgRatio; drawX = axisOffset; drawY = axisOffset + (gridH - drawH) / 2; }
+                    else { drawH = gridH; drawW = gridH * imgRatio; drawY = axisOffset; drawX = axisOffset + (gridW - drawW) / 2; }
+
+                    const px = axisOffset + gx * cellSize + cellSize / 2, py = axisOffset + gy * cellSize + cellSize / 2;
+                    const relX = px - drawX, relY = py - drawY;
+                    
+                    if (relX >= 0 && relX <= drawW && relY >= 0 && relY <= drawH) {
+                        const scaleX = traceImgObj.width / drawW, scaleY = traceImgObj.height / drawH;
+                        const imgX = Math.floor(relX * scaleX), imgY = Math.floor(relY * scaleY);
+                        
+                        // 利用微型离屏 Canvas 精准采集底图单像素颜色
+                        const tempCanvas = document.createElement('canvas'); tempCanvas.width = 1; tempCanvas.height = 1;
+                        const ctx = tempCanvas.getContext('2d'); ctx.drawImage(traceImgObj, imgX, imgY, 1, 1, 0, 0, 1, 1);
+                        const data = ctx.getImageData(0, 0, 1, 1).data;
+                        
+                        if (data[3] > 20) {
+                            const currentLab = rgbToLab([data[0], data[1], data[2]]);
+                            let minDistance = Infinity; let closestColor = PALETTE_WITH_LAB[0];
+                            for (let color of PALETTE_WITH_LAB) {
+                                const dist = colorDistanceLab(currentLab, color.lab);
+                                if (dist < minDistance) { minDistance = dist; closestColor = color; }
+                            }
+                            setActiveColorId(closestColor.id); 
+                            setActiveTool('pen'); 
+                            return;
+                        }
+                    }
+                }
+                setActiveTool('pen'); 
+                return;
+            }
+
             const targetColorObj = activeTool === 'eraser' ? null : MARD_PALETTE.find(c => c.id === activeColorId);
             if (activeTool === 'fill') { fillEditArea(gx, gy, targetColorObj); return; }
 
@@ -166,7 +270,7 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
     };
 
     const handlePointerMove = (e) => {
-        if (!isDrawingRef.current || activeTool === 'move' || activeTool === 'fill' || !currentActionGridRef.current) return;
+        if (!isDrawingRef.current || activeTool === 'move' || activeTool === 'fill' || activeTool === 'picker' || !currentActionGridRef.current) return;
         if (!e.isPrimary) return;
         if (e.cancelable) e.preventDefault();
 
@@ -174,7 +278,6 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
         if (!coords) return;
         const { gx, gy } = coords;
 
-        const beadHeight = editGrid.length; const beadWidth = editGrid[0].length;
         if (gy >= 0 && gy < beadHeight && gx >= 0 && gx < beadWidth) {
             const targetColorObj = activeTool === 'eraser' ? null : MARD_PALETTE.find(c => c.id === activeColorId);
             if (currentActionGridRef.current[gy][gx]?.id !== targetColorObj?.id) {
@@ -217,21 +320,24 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
 
     return (
         <div className="fixed inset-0 z-[2000] bg-slate-900/90 flex flex-col animate-in fade-in duration-200">
-            {/* === 核心重构：电脑端单行，移动端强制分为上下两行 === */}
             <div className="flex flex-col md:flex-row items-center justify-between bg-white border-b border-slate-200 shrink-0 shadow-sm z-10 w-full overflow-hidden">
 
-                {/* 上排/左侧：操作工具栏 (移动端可轻微左右滑动防溢出) */}
+                {/* 上排/左侧：操作工具栏 */}
                 <div className="flex gap-1.5 md:gap-2 p-2 px-3 overflow-x-auto scrollbar-none items-center w-full md:w-auto border-b border-slate-100 md:border-none shrink-0">
                     <ToolButton id="move" icon={Hand} title="抓手 (平移画布)" label="抓手" />
+                    {/* 🚀 新增吸色笔工具 */}
+                    <ToolButton id="picker" icon={Pipette} title="吸取网格或底图颜色" label="吸色" />
                     <ToolButton id="pen" icon={Pencil} title="画笔" label="画笔" />
                     <ToolButton id="fill" icon={PaintBucket} title="油漆桶" label="填充" />
                     <ToolButton id="eraser" icon={Eraser} title="橡皮擦" label="橡皮" />
                     <div className="w-px h-6 bg-slate-200 mx-1 shrink-0 hidden md:block"></div>
+                    {/* 🚀 新增底图开关按钮 */}
+                    <ToolButton isToggle isActiveOverride={showTrace} onClickOverride={() => setShowTrace(!showTrace)} icon={showTrace ? Eye : EyeOff} title="显示/隐藏原图底图" label="底图" />
                     <ToolButton isToggle isActiveOverride={false} onClickOverride={() => applyStroke(activeColorObj)} icon={Wand2} title="为画面一键生成包围描边" label="描边" />
                     <ToolButton isToggle isActiveOverride={false} onClickOverride={triggerZoomReset} icon={Focus} title="复位视角并居中" label="复位" />
                 </div>
 
-                {/* 下排/右侧：色板、撤销、保存 (完全固定，禁止滑动) */}
+                {/* 下排/右侧：色板、撤销、保存 */}
                 <div className="flex justify-between md:justify-end items-center p-2 px-3 w-full md:w-auto bg-slate-50 md:bg-transparent shrink-0">
 
                     {/* 色板与撤销 */}
@@ -273,11 +379,11 @@ const SuperBoard = ({ generatorHook, onClose, onSave, openColorPicker }) => {
                     >
                         <canvas
                             ref={canvasRef}
-                            // === 自动切换触摸行为：抓手模式下恢复 touch-auto 允许顺滑拖拽 ===
                             className={`block rounded-md select-none shadow-sm ${activeTool !== 'move' ? 'touch-none' : 'touch-auto'}`}
                             style={{
                                 imageRendering: 'pixelated',
-                                cursor: activeTool === 'move' ? 'grab' : (activeTool === 'eraser' ? 'crosshair' : 'default'),
+                                // 🚀 确保吸色笔显示十字光标
+                                cursor: activeTool === 'move' ? 'grab' : (activeTool === 'picker' ? 'crosshair' : (activeTool === 'eraser' ? 'crosshair' : 'default')),
                                 ...(zoomValue === 'fit' ? { maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' } : { width: '100%', height: '100%' })
                             }}
                             onPointerDown={handlePointerDown}
