@@ -137,6 +137,7 @@ const DiyTopBar = ({ diyHook, onExit, showToast, supabase, roomKey }) => {
             showToast("⏳ 正在发布图纸数据...");
             // 5. 写入数据库
             const newEntry = {
+                room_key: roomKey, // <--- 🚀 唯一新增的一行：绑定作者真实身份
                 title: publishForm.title,
                 author: publishForm.author,
                 cover_url: publicUrlData.publicUrl,

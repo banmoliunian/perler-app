@@ -218,11 +218,13 @@ export default function App() {
           />
         )}
 
-        {/* 🚀 挂载广场组件 */}
+        {/* 🚀 挂载广场组件并传入 roomKey 与跳转方法 */}
         {activeTab === 'gallery' && (
           <GalleryTab
             supabase={supabaseHook.supabase}
+            roomKey={supabaseHook.roomKey}
             showToast={showToast}
+            onSwitchToDiy={() => handleTabChange('diy')}
           />
         )}
 
