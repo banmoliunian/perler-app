@@ -24,8 +24,7 @@ export const useSupabase = (showToast) => {
 
   const [apiKeys, setApiKeys] = useState({ removebg: '', zhipu: '', qwen: '' });
 
-  // 1. 初始化 Supabase 实例 [cite: 113]
-  // 推荐使用 npm 模块的方式引入，这里保留了安全的 client 创建逻辑
+  // 1. 初始化 Supabase 实例
   useEffect(() => {
     if (SUPABASE_URL !== 'YOUR_SUPABASE_PROJECT_URL') {
       const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -33,7 +32,36 @@ export const useSupabase = (showToast) => {
     }
   }, []);
 
-  // 2. 核心数据拉取与实时订阅 [cite: 114, 119]
+  // === 🚀 核心改造 A：监听官方 Auth 状态流 ===
+  useEffect(() => {
+    if (!supabase) return;
+
+    // 获取当前可用会话
+    supabase.auth.getSession().then(({ data: { session } }) => {
+        if (session) {
+            setRoomKey(session.user.id);
+            setAccountName(session.user.email.split('@')[0]);
+            localStorage.setItem('perler-room-key', session.user.id);
+        }
+    });
+
+    // 实时监听登入/登出事件
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (session) {
+            setRoomKey(session.user.id);
+            setAccountName(session.user.email.split('@')[0]);
+            localStorage.setItem('perler-room-key', session.user.id);
+        } else {
+            setRoomKey(null);
+            setAccountName(null);
+            localStorage.removeItem('perler-room-key');
+        }
+    });
+
+    return () => subscription.unsubscribe();
+  }, [supabase]);
+
+  // 2. 核心数据拉取与实时订阅
   useEffect(() => {
     if (!supabase || !roomKey) return;
 
@@ -72,7 +100,7 @@ export const useSupabase = (showToast) => {
     fetchApiConfigs(); 
     fetchLogs();
 
-    // 实时订阅通道 [cite: 119, 120, 121, 122]
+    // 实时订阅通道
     const journalSub = supabase.channel('custom-journal-channel').on('postgres_changes', { event: '*', schema: 'public', table: 'perler_journals', filter: `room_key=eq.${roomKey}` }, () => fetchJournals()).subscribe();
     const inventorySub = supabase.channel('custom-inventory-channel').on('postgres_changes', { event: '*', schema: 'public', table: 'perler_inventory', filter: `room_key=eq.${roomKey}` }, (payload) => { if (payload.new && payload.new.stock) setInventory(payload.new.stock); }).subscribe();
     const logsSub = supabase.channel('custom-logs-channel').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'perler_inventory_logs', filter: `room_key=eq.${roomKey}` }, (payload) => { setInventoryLogs(prev => [payload.new, ...prev].slice(0, 50)); }).subscribe();
@@ -89,7 +117,7 @@ export const useSupabase = (showToast) => {
     };
   }, [supabase, roomKey]);
 
-  // 3. 离线/本地存储后备方案 [cite: 124]
+  // 3. 离线/本地存储后备方案
   useEffect(() => {
     if (!supabase) {
       try {
@@ -102,51 +130,56 @@ export const useSupabase = (showToast) => {
 
   // ================= 核心操作方法 =================
 
-  // 登录鉴权逻辑 [cite: 416, 417, 418, 419, 420, 421]
+  // === 🚀 核心改造 B：全面接管官方 Auth 登录 API ===
   const login = async (email, password) => {
     const em = email.toLowerCase().trim(); 
     if(!em || !password) return;
 
     if (supabase) {
-      try {
-          const { data, error } = await supabase.from('users_whitelist').select('*').eq('email', em).maybeSingle();
-          if (error || !data) return showToast("⚠️ 当前工作台为私有专属，您的账号未在邀请名单中。");
-          if (!data.password) return showToast("⚠️ 该账号尚未配置专属密码，请管理员在后台进行设置！");
-          if (data.password !== password) return showToast("⚠️ 密码错误，请核对您的密码！");
-      } catch (err) { 
-          return showToast("⚠️ 验证失败，请检查网络连接或数据库结构。"); 
-      }
+        const { error } = await supabase.auth.signInWithPassword({
+            email: em,
+            password: password,
+        });
+
+        if (error) {
+            let errorMsg = "登录失败，请检查账号密码";
+            if (error.message.includes('Invalid login credentials')) errorMsg = "账号或密码错误！";
+            if (error.message.includes('Email not confirmed')) errorMsg = "您的邮箱尚未验证！";
+            return showToast(`⚠️ ${errorMsg}`);
+        }
+        
+        showToast("✨ 欢迎回到拼豆工作台！");
+        return;
     }
     
+    // 无后端的纯本地降级模式
     try {
-      const msgUint8 = new TextEncoder().encode(em + ':' + password);
-      const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
-      const hashHex = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
       const shortName = em.split('@')[0];
-      
-      localStorage.setItem('perler-room-key', hashHex);
+      localStorage.setItem('perler-room-key', 'local-offline-mode');
       localStorage.setItem('perler-account-name', shortName);
-      setRoomKey(hashHex); 
+      setRoomKey('local-offline-mode'); 
       setAccountName(shortName); 
-      showToast(supabase ? "✨ 欢迎来到拼豆工作台！" : "⚠️ 未配置 Supabase，数据将仅保存在本机。");
-    } catch(err) { 
-      showToast("登录校验发生错误");
-    }
+      showToast("⚠️ 未配置云端，进入单机模式。");
+    } catch(err) {}
   };
 
-  // 退出登录 [cite: 125]
-  const logout = useCallback(() => {
-    localStorage.removeItem('perler-room-key'); 
-    localStorage.removeItem('perler-account-name');
-    setRoomKey(null); 
-    setAccountName(null); 
+  // === 🚀 核心改造 C：安全退出 ===
+  const logout = useCallback(async () => {
+    if (supabase) {
+        await supabase.auth.signOut();
+    } else {
+        localStorage.removeItem('perler-room-key'); 
+        localStorage.removeItem('perler-account-name');
+        setRoomKey(null); 
+        setAccountName(null); 
+    }
     setJournalEntries([]); 
     setInventory({}); 
     setInventoryLogs([]);
     showToast("已安全退出工作台");
-  }, [showToast]);
+  }, [supabase, showToast]);
 
-  // 同步库存数据 [cite: 312, 313, 314, 315]
+  // 同步库存数据
   const syncInventoryData = async (newStock) => {
     setInventory(newStock);
     if (supabase && roomKey) {
@@ -163,7 +196,7 @@ export const useSupabase = (showToast) => {
     }
   };
 
-  // 写入库存日志 [cite: 126, 127, 128]
+  // 写入库存日志
   const logInventoryAction = async (actionType, message, changes = null) => {
     const newLog = { 
         room_key: roomKey, 
@@ -180,7 +213,7 @@ export const useSupabase = (showToast) => {
     }
   };
 
-  // 保存 API Config [cite: 134, 135]
+  // 保存 API Config
   const saveApiConfigToDb = async (provider, key, extra = {}) => { 
       if (supabase && roomKey) { 
           try { 
@@ -193,19 +226,8 @@ export const useSupabase = (showToast) => {
   };
 
   return {
-    supabase,
-    roomKey,
-    accountName,
-    apiKeys,
-    setApiKeys,
-    journalEntries,
-    setJournalEntries,
-    inventory,
-    inventoryLogs,
-    login,
-    logout,
-    syncInventoryData,
-    logInventoryAction,
-    saveApiConfigToDb
+    supabase, roomKey, accountName, apiKeys, setApiKeys,
+    journalEntries, setJournalEntries, inventory, inventoryLogs,
+    login, logout, syncInventoryData, logInventoryAction, saveApiConfigToDb
   };
 };
