@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { 
     ChevronLeft, Image as ImageIcon, Layers, Download, 
     Grid3X3, Palette, X, Upload, SlidersHorizontal, AlertCircle,
-    Undo, Redo // 引入撤销重做图标
+    Undo, Redo 
 } from 'lucide-react';
 import { MARD_PALETTE } from '../../constants/colors';
 import { exportDiyPosterNative } from '../../utils/diyExport';
@@ -55,21 +55,35 @@ const DiyTopBar = ({ diyHook, onExit, showToast }) => {
 
         setIsExporting(true);
         try {
-            const dataUrl = await exportDiyPosterNative({
+            // 🚀 核心修改：接收双图数据
+            const { posterDataUrl, pureArtDataUrl } = await exportDiyPosterNative({
                 grid, boardSize, colorStats: colorStats.list,
                 totalBeads: colorStats.total, title: exportForm.title,
                 author: exportForm.author, date: new Date().toLocaleDateString()
             });
-            const link = document.createElement('a');
-            link.download = `DIY拼豆-${exportForm.title}.png`;
-            link.href = dataUrl; link.click();
-            showToast('🎉 高清图纸导出成功！');
-            setIsExportOpen(false);
+
+            // 🚀 第 1 次下载：海报施工图
+            const linkPoster = document.createElement('a');
+            linkPoster.download = `DIY拼豆海报-${exportForm.title}.png`;
+            linkPoster.href = posterDataUrl; 
+            linkPoster.click();
+
+            // 🚀 延迟 300ms 触发第 2 次下载：纯净像素图 (绕过浏览器多文件下载拦截)
+            setTimeout(() => {
+                const linkPure = document.createElement('a');
+                linkPure.download = `像素纯享图-${exportForm.title}.png`;
+                linkPure.href = pureArtDataUrl;
+                linkPure.click();
+                
+                showToast('🎉 海报与像素纯享图已同时导出成功！');
+                setIsExportOpen(false);
+                setIsExporting(false);
+            }, 300);
+
         } catch (error) {
             showToast('⚠️ 导出失败，请检查浏览器内存或稍后再试');
-        } finally {
             setIsExporting(false);
-        }
+        } 
     };
 
     const canUndo = historyIndex > 0;
@@ -118,7 +132,6 @@ const DiyTopBar = ({ diyHook, onExit, showToast }) => {
                     <button onClick={redo} disabled={!canRedo} className={`p-1 md:p-1.5 rounded-lg transition-colors ${canRedo ? 'text-slate-600 hover:bg-white hover:shadow-sm' : 'text-slate-300 cursor-not-allowed'}`}><Redo className="w-4 h-4 md:w-5 md:h-5" /></button>
                 </div>
 
-                {/* === 🚀 修复：移除了 hidden sm:flex，并让文字在手机端隐藏，只留图标 === */}
                 <button onClick={() => setIsStatsOpen(true)} className="flex items-center gap-1.5 px-2 md:px-3 py-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl text-xs font-bold transition-colors border border-slate-200 shadow-sm">
                     <Layers className="w-4 h-4 text-indigo-500" /> <span className="hidden sm:inline">用料</span>
                 </button>
