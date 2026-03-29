@@ -6,7 +6,8 @@ import DiyTopBar from './DiyTopBar';
 import DiyToolbar from './DiyToolbar';
 import DiyCanvas from './DiyCanvas';
 
-const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setIsBottomNavHidden }) => {
+// 🚀 接收 supabase 和 roomKey
+const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setIsBottomNavHidden, supabase, roomKey }) => {
     const diyHook = useDiyBoard();
     const { initGrid, saveDraft, clearDraft, boardSize, setGrid, pushHistory } = diyHook;
 
@@ -18,7 +19,6 @@ const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setI
     const [activeTool, setActiveTool] = useState('pen'); 
     const [activeColorId, setActiveColorId] = useState('H7'); 
     
-    // === 🚀 新增：纯享版预览模式状态 ===
     const [isPreviewMode, setIsPreviewMode] = useState(false);
 
     useEffect(() => {
@@ -102,7 +102,6 @@ const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setI
         });
     };
 
-    // === 🚀 新增：一键清空画板功能（支持撤销） ===
     const handleClearCanvas = () => {
         setDialog({
             message: '⚠️ 确定要清空整张画板吗？\n\n放心，如果误删，你可以点击左上角的【撤销】随时找回刚才的画作。',
@@ -186,7 +185,8 @@ const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setI
 
     return (
         <div className="flex flex-col absolute inset-0 bg-slate-100 z-20 animate-in fade-in duration-300 overflow-hidden">
-            <DiyTopBar diyHook={diyHook} onExit={handleExit} showToast={showToast} />
+            {/* 🚀 向下传递凭证 */}
+            <DiyTopBar diyHook={diyHook} onExit={handleExit} showToast={showToast} supabase={supabase} roomKey={roomKey} />
             <div className="flex flex-col-reverse md:flex-row flex-1 overflow-hidden relative">
                 <DiyToolbar 
                     diyHook={diyHook} 
@@ -196,9 +196,9 @@ const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setI
                     setActiveColorId={setActiveColorId} 
                     openColorPicker={openColorPicker} 
                     toggleMirror={diyHook.toggleMirror}
-                    isPreviewMode={isPreviewMode}          // 传入纯享模式状态
+                    isPreviewMode={isPreviewMode}
                     setIsPreviewMode={setIsPreviewMode}
-                    onClearRequest={handleClearCanvas}     // 传入清空触发器
+                    onClearRequest={handleClearCanvas}
                 />
                 <DiyCanvas 
                     diyHook={diyHook} 
@@ -206,8 +206,8 @@ const DiyTab = ({ showToast, setDialog, openColorPicker, setTabInterceptor, setI
                     setActiveTool={setActiveTool} 
                     activeColorId={activeColorId} 
                     setActiveColorId={setActiveColorId} 
-                    showGrid={!isPreviewMode}              // 纯享模式下彻底关闭网格
-                    showBeadId={!isPreviewMode}            // 纯享模式下彻底关闭拼豆字母
+                    showGrid={!isPreviewMode}
+                    showBeadId={!isPreviewMode}
                 />
             </div>
         </div>

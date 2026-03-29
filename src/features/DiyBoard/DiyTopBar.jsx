@@ -2,20 +2,26 @@ import React, { useState, useMemo } from 'react';
 import { 
     ChevronLeft, Image as ImageIcon, Layers, Download, 
     Grid3X3, Palette, X, Upload, SlidersHorizontal, AlertCircle,
-    Undo, Redo 
+    Undo, Redo, Globe
 } from 'lucide-react';
 import { MARD_PALETTE } from '../../constants/colors';
 import { exportDiyPosterNative } from '../../utils/diyExport';
 import DiyExportModal from './DiyExportModal';
+import DiyPublishModal from './DiyPublishModal';
 
-const DiyTopBar = ({ diyHook, onExit, showToast }) => {
+// 🚀 新增接收 supabase 和 roomKey
+const DiyTopBar = ({ diyHook, onExit, showToast, supabase, roomKey }) => {
     const { boardSize, grid, traceImage, setTraceImage, traceOpacity, setTraceOpacity, undo, redo, historyIndex, history } = diyHook;
 
     const [isStatsOpen, setIsStatsOpen] = useState(false);
     const [isExportOpen, setIsExportOpen] = useState(false);
-    
     const [exportForm, setExportForm] = useState({ title: '未命名作品', author: '匿名创作者' });
     const [isExporting, setIsExporting] = useState(false);
+
+    // 🚀 发布广场的状态
+    const [isPublishOpen, setIsPublishOpen] = useState(false);
+    const [publishForm, setPublishForm] = useState({ title: '未命名作品', author: '匿名创作者' });
+    const [isPublishing, setIsPublishing] = useState(false);
 
     const colorStats = useMemo(() => {
         if (!grid || grid.length === 0) return { list: [], total: 0 };
@@ -55,20 +61,17 @@ const DiyTopBar = ({ diyHook, onExit, showToast }) => {
 
         setIsExporting(true);
         try {
-            // 🚀 核心修改：接收双图数据
             const { posterDataUrl, pureArtDataUrl } = await exportDiyPosterNative({
                 grid, boardSize, colorStats: colorStats.list,
                 totalBeads: colorStats.total, title: exportForm.title,
                 author: exportForm.author, date: new Date().toLocaleDateString()
             });
 
-            // 🚀 第 1 次下载：海报施工图
             const linkPoster = document.createElement('a');
             linkPoster.download = `DIY拼豆海报-${exportForm.title}.png`;
             linkPoster.href = posterDataUrl; 
             linkPoster.click();
 
-            // 🚀 延迟 300ms 触发第 2 次下载：纯净像素图 (绕过浏览器多文件下载拦截)
             setTimeout(() => {
                 const linkPure = document.createElement('a');
                 linkPure.download = `像素纯享图-${exportForm.title}.png`;
@@ -86,13 +89,70 @@ const DiyTopBar = ({ diyHook, onExit, showToast }) => {
         } 
     };
 
+    // === 🚀 核心逻辑：发布到云端广场 ===
+    const handlePublish = async () => {
+        if (colorStats.total === 0) return showToast('⚠️ 画板是空的，不能发布空图纸哦！');
+        if (!publishForm.title.trim() || !publishForm.author.trim()) return showToast('⚠️ 请填写作品名称和作者！');
+        if (!supabase) return showToast('⚠️ 离线模式下无法连接到图纸广场！');
+
+        setIsPublishing(true);
+        try {
+            showToast("⏳ 正在生成高清封面图...");
+            // 1. 获取纯净版 Base64
+            const { pureArtDataUrl } = await exportDiyPosterNative({
+                grid, boardSize, colorStats: colorStats.list,
+                totalBeads: colorStats.total, title: publishForm.title,
+                author: publishForm.author, date: new Date().toLocaleDateString()
+            });
+
+            showToast("⏳ 正在上传图片至云端...");
+            // 2. Base64 转 Blob 二进制
+            const res = await fetch(pureArtDataUrl);
+            const blob = await res.blob();
+            const fileName = `${roomKey}_${Date.now()}.png`;
+
+            // 3. 传到 Supabase 的 gallery 桶
+            const { error: uploadError } = await supabase.storage
+                .from('gallery')
+                .upload(fileName, blob, { contentType: 'image/png', upsert: true });
+
+            if (uploadError) throw uploadError;
+
+            // 4. 获取网络公开链接
+            const { data: publicUrlData } = supabase.storage
+                .from('gallery')
+                .getPublicUrl(fileName);
+
+            showToast("⏳ 正在发布图纸数据...");
+            // 5. 写入数据库
+            const newEntry = {
+                title: publishForm.title,
+                author: publishForm.author,
+                cover_url: publicUrlData.publicUrl,
+                grid_data: grid,
+                board_size: boardSize,
+            };
+
+            const { error: insertError } = await supabase.from('perler_gallery').insert([newEntry]);
+            if (insertError) throw insertError;
+
+            showToast('🎉 发布成功！快去图纸广场看看你的杰作吧！');
+            setIsPublishOpen(false);
+            setPublishForm({ title: '未命名作品', author: '匿名创作者' }); // 重置表单
+        } catch (error) {
+            console.error("Publish Error:", error);
+            showToast('⚠️ 发布失败，请检查网络连接或稍后再试');
+        } finally {
+            setIsPublishing(false);
+        }
+    };
+
     const canUndo = historyIndex > 0;
     const canRedo = historyIndex < history.length - 1;
 
     return (
         <div className="h-14 md:h-16 bg-white border-b border-slate-200 flex items-center justify-between px-2 md:px-6 shadow-sm shrink-0 z-30 relative">
             
-            {/* 左侧 */}
             <div className="flex items-center gap-1 md:gap-4">
                 <button onClick={onExit} className="p-1.5 md:p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-600 rounded-full transition-colors flex items-center">
                     <ChevronLeft className="w-5 h-5 md:w-6 md:h-6" />
@@ -107,7 +167,6 @@ const DiyTopBar = ({ diyHook, onExit, showToast }) => {
                 </div>
             </div>
 
-            {/* 中间：底图 (手机端简化显示) */}
             <div className="flex-1 flex justify-center items-center px-1 md:px-2 max-w-[180px] sm:max-w-xs md:max-w-sm">
                 <div className="flex items-center gap-1 md:gap-2 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1 md:px-3 shadow-inner w-full">
                     {!traceImage ? (
@@ -125,7 +184,7 @@ const DiyTopBar = ({ diyHook, onExit, showToast }) => {
                 </div>
             </div>
 
-            {/* 右侧：撤销/重做 & 导出 */}
+            {/* 右侧操作区 */}
             <div className="flex items-center gap-1 md:gap-3">
                 <div className="flex bg-slate-100 rounded-xl p-0.5 border border-slate-200 mr-1 md:mr-2">
                     <button onClick={undo} disabled={!canUndo} className={`p-1 md:p-1.5 rounded-lg transition-colors ${canUndo ? 'text-slate-600 hover:bg-white hover:shadow-sm' : 'text-slate-300 cursor-not-allowed'}`}><Undo className="w-4 h-4 md:w-5 md:h-5" /></button>
@@ -133,15 +192,19 @@ const DiyTopBar = ({ diyHook, onExit, showToast }) => {
                 </div>
 
                 <button onClick={() => setIsStatsOpen(true)} className="flex items-center gap-1.5 px-2 md:px-3 py-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl text-xs font-bold transition-colors border border-slate-200 shadow-sm">
-                    <Layers className="w-4 h-4 text-indigo-500" /> <span className="hidden sm:inline">用料</span>
+                    <Layers className="w-4 h-4 text-indigo-500" /> <span className="hidden lg:inline">用料</span>
+                </button>
+
+                {/* 🚀 新增：发布广场按钮 */}
+                <button onClick={() => setIsPublishOpen(true)} className="flex items-center gap-1.5 px-2 md:px-3 py-1.5 bg-pink-50 text-pink-600 border border-pink-200 hover:bg-pink-100 hover:border-pink-300 rounded-xl text-xs md:text-sm font-bold transition-all shadow-sm">
+                    <Globe className="w-4 h-4" /> <span className="hidden sm:inline">发布</span>
                 </button>
                 
                 <button onClick={() => setIsExportOpen(true)} className="flex items-center gap-1.5 px-2 md:px-4 py-1.5 md:py-2 bg-gradient-to-r from-indigo-500 to-violet-600 text-white rounded-xl text-xs md:text-sm font-bold shadow-md hover:-translate-y-0.5 transition-all">
-                    <Download className="w-4 h-4" /> <span className="hidden sm:inline">导出作品</span><span className="sm:hidden">导出</span>
+                    <Download className="w-4 h-4" /> <span className="hidden lg:inline">导出</span>
                 </button>
             </div>
 
-            {/* 统计与导出弹窗... */}
             {isStatsOpen && (
                 <div className="absolute top-[110%] right-4 w-72 md:w-80 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in slide-in-from-top-2 z-50">
                     <div className="bg-slate-50 px-4 py-3 border-b border-slate-200 flex justify-between items-center">
@@ -168,6 +231,13 @@ const DiyTopBar = ({ diyHook, onExit, showToast }) => {
                 isOpen={isExportOpen} onClose={() => setIsExportOpen(false)}
                 exportForm={exportForm} setExportForm={setExportForm}
                 isExporting={isExporting} handleExport={handleExport} totalBeads={colorStats.total}
+            />
+
+            {/* 🚀 挂载发布弹窗 */}
+            <DiyPublishModal 
+                isOpen={isPublishOpen} onClose={() => setIsPublishOpen(false)}
+                publishForm={publishForm} setPublishForm={setPublishForm}
+                isPublishing={isPublishing} handlePublish={handlePublish} totalBeads={colorStats.total}
             />
         </div>
     );

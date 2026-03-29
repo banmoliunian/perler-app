@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
-import { LogOut, LayoutGrid, BookHeart, PackageSearch, PaintBucket, Sparkles, Brush } from 'lucide-react';
+// 🚀 新增引入 Globe 图标
+import { LogOut, LayoutGrid, BookHeart, PackageSearch, PaintBucket, Sparkles, Brush, Globe } from 'lucide-react';
 
 import { useSupabase } from './hooks/useSupabase';
 import { usePatternGenerator } from './hooks/usePatternGenerator';
@@ -13,12 +14,13 @@ import GeneratorTab from './features/Generator/GeneratorTab';
 import JournalTab from './features/Journal/JournalTab';
 import InventoryTab from './features/Inventory/InventoryTab';
 import DiyTab from './features/DiyBoard/DiyTab';
+// 🚀 引入图纸广场组件
+import GalleryTab from './features/Gallery/GalleryTab';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('generator');
   const [tabInterceptor, setTabInterceptor] = useState(null);
 
-  // === 🚀 核心状态：控制底部导航栏的显示与隐藏 ===
   const [isBottomNavHidden, setIsBottomNavHidden] = useState(false);
 
   const [toastMsg, setToastMsg] = useState('');
@@ -40,55 +42,50 @@ export default function App() {
     if (tabInterceptor) {
       tabInterceptor(tabId, () => {
         setActiveTab(tabId);
-        setTabInterceptor(null); 
+        setTabInterceptor(null);
       });
     } else {
       setActiveTab(tabId);
     }
   };
 
-// === 🚀 优化 1：OOM 极限防御，拦截超大图片并在前端强制压缩 ===
-const handleImageUpload = (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
+  const handleImageUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
 
-  const reader = new FileReader();
-  reader.onload = (event) => {
-    const img = new Image();
-    img.onload = () => {
-      // 拼豆图纸极限也就 200，前端 1000px 的采样率已经绝对溢出了
-      const MAX_SIZE = 1000; 
-      let width = img.width;
-      let height = img.height;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        const MAX_SIZE = 1000;
+        let width = img.width;
+        let height = img.height;
 
-      // 如果图片超大，强行等比缩放到 1000px 以内
-      if (width > MAX_SIZE || height > MAX_SIZE) {
-        if (width > height) {
-          height = Math.round((height * MAX_SIZE) / width);
-          width = MAX_SIZE;
-        } else {
-          width = Math.round((width * MAX_SIZE) / height);
-          height = MAX_SIZE;
+        if (width > MAX_SIZE || height > MAX_SIZE) {
+          if (width > height) {
+            height = Math.round((height * MAX_SIZE) / width);
+            width = MAX_SIZE;
+          } else {
+            width = Math.round((width * MAX_SIZE) / height);
+            height = MAX_SIZE;
+          }
         }
-      }
 
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, width, height);
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
 
-      // 使用 JPEG 格式和 0.85 质量压缩，瞬间将十几兆的图片压成几十 KB！
-      // 这将极大减少裁剪器和后续算法的内存负担，杜绝闪退
-      const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
-      setCropperSrc(compressedDataUrl);
-      setShowCropper(true);
+        const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        setCropperSrc(compressedDataUrl);
+        setShowCropper(true);
+      };
+      img.src = event.target.result;
     };
-    img.src = event.target.result;
+    reader.readAsDataURL(file);
+    e.target.value = null;
   };
-  reader.readAsDataURL(file);
-  e.target.value = null;
-};
 
   const [colorPickerConfig, setColorPickerConfig] = useState({
     isOpen: false, mode: 'exclude', searchQuery: '', tempSelectedColors: [], callback: null
@@ -138,9 +135,11 @@ const handleImageUpload = (e) => {
     );
   }
 
+  // 🚀 将“图纸广场”加入顶部与底部导航栏
   const NAV_TABS = [
     { id: 'generator', icon: LayoutGrid, label: '图纸生成与画板', shortLabel: '图纸' },
     { id: 'diy', icon: Brush, label: 'DIY 自由画板', shortLabel: '画板' },
+    { id: 'gallery', icon: Globe, label: '图纸广场', shortLabel: '广场' },
     { id: 'journal', icon: BookHeart, label: '拼豆创作日记', shortLabel: '日记' },
     { id: 'inventory', icon: PackageSearch, label: '云端库存大厅', shortLabel: '库存' }
   ];
@@ -173,15 +172,16 @@ const handleImageUpload = (e) => {
           </div>
         </div>
 
+        {/* PC 端顶部导航栏（支持横向滚动以防挤压） */}
         <div className="hidden md:block bg-slate-100/50 border-t border-slate-200 px-2 md:px-0">
-          <div className="max-w-7xl mx-auto flex space-x-4 p-2 px-6">
+          <div className="max-w-7xl mx-auto flex space-x-2 lg:space-x-4 p-2 px-6 overflow-x-auto scrollbar-none">
             {NAV_TABS.map(tab => (
               <button
                 key={tab.id}
                 onClick={() => handleTabChange(tab.id)}
-                className={`flex items-center px-5 py-2.5 rounded-xl font-bold text-sm transition-all whitespace-nowrap ${activeTab === tab.id
-                    ? 'bg-white text-indigo-600 shadow-sm border border-slate-200'
-                    : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/50'
+                className={`flex items-center px-4 py-2.5 rounded-xl font-bold text-sm transition-all whitespace-nowrap shrink-0 ${activeTab === tab.id
+                  ? 'bg-white text-indigo-600 shadow-sm border border-slate-200'
+                  : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/50'
                   }`}
               >
                 <tab.icon className={`w-4 h-4 mr-2 ${activeTab === tab.id ? 'text-indigo-500' : 'text-slate-400'}`} />
@@ -192,7 +192,6 @@ const handleImageUpload = (e) => {
         </div>
       </header>
 
-      {/* 🚀 核心控制：当 isBottomNavHidden 为 true 时，取消底部的 pb-20 留白，彻底释放空间 */}
       <main className={`flex-1 max-w-7xl mx-auto w-full p-4 sm:p-6 lg:p-8 relative ${isBottomNavHidden ? 'pb-4' : 'pb-20 md:pb-8'}`}>
         {activeTab === 'generator' && (
           <GeneratorTab
@@ -213,7 +212,17 @@ const handleImageUpload = (e) => {
             setDialog={setDialog}
             openColorPicker={openColorPicker}
             setTabInterceptor={setTabInterceptor}
-            setIsBottomNavHidden={setIsBottomNavHidden} // 🚀 将控制权下放给 DIY 画板
+            setIsBottomNavHidden={setIsBottomNavHidden}
+            supabase={supabaseHook.supabase} /* 🚀 注入 */
+            roomKey={supabaseHook.roomKey}   /* 🚀 注入 */
+          />
+        )}
+
+        {/* 🚀 挂载广场组件 */}
+        {activeTab === 'gallery' && (
+          <GalleryTab
+            supabase={supabaseHook.supabase}
+            showToast={showToast}
           />
         )}
 
@@ -243,7 +252,6 @@ const handleImageUpload = (e) => {
         )}
       </main>
 
-      {/* 🚀 核心控制：决定是否渲染底部悬浮导航栏 */}
       {!isBottomNavHidden && (
         <nav
           className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-[100] flex justify-around items-center shadow-[0_-10px_20px_rgba(0,0,0,0.04)] px-1 pt-1.5"
