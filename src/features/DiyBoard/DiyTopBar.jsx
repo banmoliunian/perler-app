@@ -9,7 +9,6 @@ import { exportDiyPosterNative } from '../../utils/diyExport';
 import DiyExportModal from './DiyExportModal';
 import DiyPublishModal from './DiyPublishModal';
 
-// 🚀 新增接收 supabase 和 roomKey
 const DiyTopBar = ({ diyHook, onExit, showToast, supabase, roomKey }) => {
     const { boardSize, grid, traceImage, setTraceImage, traceOpacity, setTraceOpacity, undo, redo, historyIndex, history } = diyHook;
 
@@ -18,7 +17,6 @@ const DiyTopBar = ({ diyHook, onExit, showToast, supabase, roomKey }) => {
     const [exportForm, setExportForm] = useState({ title: '未命名作品', author: '匿名创作者' });
     const [isExporting, setIsExporting] = useState(false);
 
-    // 🚀 发布广场的状态
     const [isPublishOpen, setIsPublishOpen] = useState(false);
     const [publishForm, setPublishForm] = useState({ title: '未命名作品', author: '匿名创作者' });
     const [isPublishing, setIsPublishing] = useState(false);
@@ -89,7 +87,7 @@ const DiyTopBar = ({ diyHook, onExit, showToast, supabase, roomKey }) => {
         } 
     };
 
-    // === 🚀 核心逻辑：发布到云端广场 ===
+    // === 🚀 修复核心逻辑：更安全的图片转换与精准的错误提示 ===
     const handlePublish = async () => {
         if (colorStats.total === 0) return showToast('⚠️ 画板是空的，不能发布空图纸哦！');
         if (!publishForm.title.trim() || !publishForm.author.trim()) return showToast('⚠️ 请填写作品名称和作者！');
@@ -106,17 +104,30 @@ const DiyTopBar = ({ diyHook, onExit, showToast, supabase, roomKey }) => {
             });
 
             showToast("⏳ 正在上传图片至云端...");
-            // 2. Base64 转 Blob 二进制
-            const res = await fetch(pureArtDataUrl);
-            const blob = await res.blob();
+            
+            // 🚀 修复 1：摒弃 fetch 方案，改用原生 atob 安全转换，兼容所有移动端和 Safari
+            const base64ToBlob = (base64, mime) => {
+                const byteString = atob(base64.split(',')[1]);
+                const ab = new ArrayBuffer(byteString.length);
+                const ia = new Uint8Array(ab);
+                for (let i = 0; i < byteString.length; i++) {
+                    ia[i] = byteString.charCodeAt(i);
+                }
+                return new Blob([ab], { type: mime });
+            };
+            
+            const blob = base64ToBlob(pureArtDataUrl, 'image/png');
             const fileName = `${roomKey}_${Date.now()}.png`;
 
-            // 3. 传到 Supabase 的 gallery 桶
+            // 🚀 修复 2：关闭 upsert，避免复杂的 SELECT 权限检测导致报错
             const { error: uploadError } = await supabase.storage
                 .from('gallery')
-                .upload(fileName, blob, { contentType: 'image/png', upsert: true });
+                .upload(fileName, blob, { contentType: 'image/png', upsert: false });
 
-            if (uploadError) throw uploadError;
+            if (uploadError) {
+                console.error("Storage Error:", uploadError);
+                throw new Error(`图片上传失败 (${uploadError.message})，请检查 Storage 权限配置`);
+            }
 
             // 4. 获取网络公开链接
             const { data: publicUrlData } = supabase.storage
@@ -134,14 +145,18 @@ const DiyTopBar = ({ diyHook, onExit, showToast, supabase, roomKey }) => {
             };
 
             const { error: insertError } = await supabase.from('perler_gallery').insert([newEntry]);
-            if (insertError) throw insertError;
+            if (insertError) {
+                console.error("DB Insert Error:", insertError);
+                throw new Error(`数据写入失败 (${insertError.message})，请检查数据库 RLS 权限`);
+            }
 
             showToast('🎉 发布成功！快去图纸广场看看你的杰作吧！');
             setIsPublishOpen(false);
-            setPublishForm({ title: '未命名作品', author: '匿名创作者' }); // 重置表单
+            setPublishForm({ title: '未命名作品', author: '匿名创作者' }); 
         } catch (error) {
-            console.error("Publish Error:", error);
-            showToast('⚠️ 发布失败，请检查网络连接或稍后再试');
+            console.error("Publish Exception:", error);
+            // 🚀 修复 3：将具体的错误抛给 Toast，不再盲猜网络错误
+            showToast(`⚠️ ${error.message || '发布失败，网络连接异常'}`);
         } finally {
             setIsPublishing(false);
         }
@@ -184,7 +199,6 @@ const DiyTopBar = ({ diyHook, onExit, showToast, supabase, roomKey }) => {
                 </div>
             </div>
 
-            {/* 右侧操作区 */}
             <div className="flex items-center gap-1 md:gap-3">
                 <div className="flex bg-slate-100 rounded-xl p-0.5 border border-slate-200 mr-1 md:mr-2">
                     <button onClick={undo} disabled={!canUndo} className={`p-1 md:p-1.5 rounded-lg transition-colors ${canUndo ? 'text-slate-600 hover:bg-white hover:shadow-sm' : 'text-slate-300 cursor-not-allowed'}`}><Undo className="w-4 h-4 md:w-5 md:h-5" /></button>
@@ -195,7 +209,6 @@ const DiyTopBar = ({ diyHook, onExit, showToast, supabase, roomKey }) => {
                     <Layers className="w-4 h-4 text-indigo-500" /> <span className="hidden lg:inline">用料</span>
                 </button>
 
-                {/* 🚀 新增：发布广场按钮 */}
                 <button onClick={() => setIsPublishOpen(true)} className="flex items-center gap-1.5 px-2 md:px-3 py-1.5 bg-pink-50 text-pink-600 border border-pink-200 hover:bg-pink-100 hover:border-pink-300 rounded-xl text-xs md:text-sm font-bold transition-all shadow-sm">
                     <Globe className="w-4 h-4" /> <span className="hidden sm:inline">发布</span>
                 </button>
@@ -233,7 +246,6 @@ const DiyTopBar = ({ diyHook, onExit, showToast, supabase, roomKey }) => {
                 isExporting={isExporting} handleExport={handleExport} totalBeads={colorStats.total}
             />
 
-            {/* 🚀 挂载发布弹窗 */}
             <DiyPublishModal 
                 isOpen={isPublishOpen} onClose={() => setIsPublishOpen(false)}
                 publishForm={publishForm} setPublishForm={setPublishForm}
