@@ -218,13 +218,14 @@ export default function App() {
           />
         )}
 
-        {/* 🚀 挂载广场组件并传入 roomKey 与跳转方法 */}
+        {/* 🚀 挂载广场组件，并传入 roomKey、编辑/删除所需要的跳转方法、二级弹窗接口 */}
         {activeTab === 'gallery' && (
           <GalleryTab
             supabase={supabaseHook.supabase}
             roomKey={supabaseHook.roomKey}
             showToast={showToast}
-            onSwitchToDiy={() => handleTabChange('diy')}
+            onSwitchToDiy={() => handleTabChange('diy')} /* 🚀 传导跳转权限 */
+            setDialog={setDialog} /* 🚀 传导二级确认框 */
           />
         )}
 
