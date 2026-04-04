@@ -22,8 +22,6 @@ export const useSupabase = (showToast) => {
     catch(e) { return []; } 
   });
 
-  const [apiKeys, setApiKeys] = useState({ removebg: '', zhipu: '', qwen: '' });
-
   // 1. 初始化 Supabase 实例
   useEffect(() => {
     if (SUPABASE_URL !== 'YOUR_SUPABASE_PROJECT_URL') {
@@ -32,7 +30,7 @@ export const useSupabase = (showToast) => {
     }
   }, []);
 
-  // === 🚀 核心改造 A：监听官方 Auth 状态流 ===
+  // 监听官方 Auth 状态流
   useEffect(() => {
     if (!supabase) return;
 
@@ -81,15 +79,6 @@ export const useSupabase = (showToast) => {
       if (!error && data && data.stock) setInventory(data.stock); 
     };
 
-    const fetchApiConfigs = async () => {
-      const { data, error } = await supabase.from('perler_api_configs').select('*').eq('room_key', roomKey);
-      if (!error && data) { 
-        const fetchedKeys = { removebg: '', zhipu: '', qwen: '' }; 
-        data.forEach(item => { if (item.provider_name) fetchedKeys[item.provider_name] = item.api_key || ''; }); 
-        setApiKeys(prev => ({ ...prev, ...fetchedKeys })); 
-      }
-    };
-
     const fetchLogs = async () => { 
       const { data, error } = await supabase.from('perler_inventory_logs').select('*').eq('room_key', roomKey).order('created_at', { ascending: false }).limit(50);
       if (!error && data) setInventoryLogs(data); 
@@ -97,23 +86,17 @@ export const useSupabase = (showToast) => {
     
     fetchJournals(); 
     fetchInventory(); 
-    fetchApiConfigs(); 
     fetchLogs();
 
     // 实时订阅通道
     const journalSub = supabase.channel('custom-journal-channel').on('postgres_changes', { event: '*', schema: 'public', table: 'perler_journals', filter: `room_key=eq.${roomKey}` }, () => fetchJournals()).subscribe();
     const inventorySub = supabase.channel('custom-inventory-channel').on('postgres_changes', { event: '*', schema: 'public', table: 'perler_inventory', filter: `room_key=eq.${roomKey}` }, (payload) => { if (payload.new && payload.new.stock) setInventory(payload.new.stock); }).subscribe();
     const logsSub = supabase.channel('custom-logs-channel').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'perler_inventory_logs', filter: `room_key=eq.${roomKey}` }, (payload) => { setInventoryLogs(prev => [payload.new, ...prev].slice(0, 50)); }).subscribe();
-    const configSub = supabase.channel('custom-config-channel').on('postgres_changes', { event: '*', schema: 'public', table: 'perler_api_configs', filter: `room_key=eq.${roomKey}` }, (payload) => { 
-        const newConfig = payload.new; 
-        if (newConfig && newConfig.provider_name) { setApiKeys(prev => ({...prev, [newConfig.provider_name]: newConfig.api_key})); } 
-    }).subscribe();
 
     return () => { 
       supabase.removeChannel(journalSub); 
       supabase.removeChannel(inventorySub); 
       supabase.removeChannel(logsSub); 
-      supabase.removeChannel(configSub); 
     };
   }, [supabase, roomKey]);
 
@@ -130,7 +113,7 @@ export const useSupabase = (showToast) => {
 
   // ================= 核心操作方法 =================
 
-  // === 🚀 核心改造 B：全面接管官方 Auth 登录 API ===
+  // 全面接管官方 Auth 登录 API
   const login = async (email, password) => {
     const em = email.toLowerCase().trim(); 
     if(!em || !password) return;
@@ -163,7 +146,7 @@ export const useSupabase = (showToast) => {
     } catch(err) {}
   };
 
-  // === 🚀 核心改造 C：安全退出 ===
+  // 安全退出
   const logout = useCallback(async () => {
     if (supabase) {
         await supabase.auth.signOut();
@@ -213,21 +196,9 @@ export const useSupabase = (showToast) => {
     }
   };
 
-  // 保存 API Config
-  const saveApiConfigToDb = async (provider, key, extra = {}) => { 
-      if (supabase && roomKey) { 
-          try { 
-              await supabase.from('perler_api_configs').upsert(
-                  { room_key: roomKey, provider_name: provider, api_key: key, extra_config: extra, updated_at: new Date().toISOString() }, 
-                  { onConflict: 'room_key, provider_name' }
-              );
-          } catch (e) { console.error("API config save failed", e); } 
-      } 
-  };
-
   return {
-    supabase, roomKey, accountName, apiKeys, setApiKeys,
+    supabase, roomKey, accountName,
     journalEntries, setJournalEntries, inventory, inventoryLogs,
-    login, logout, syncInventoryData, logInventoryAction, saveApiConfigToDb
+    login, logout, syncInventoryData, logInventoryAction
   };
 };
