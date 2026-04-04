@@ -9,16 +9,14 @@ const InventoryTab = ({
     inventoryLogs,
     syncInventoryData,
     logInventoryAction,
-    apiKeys,
-    setApiKeys,
-    saveApiConfigToDb,
     showToast,
     setDialog
 }) => {
     // 组件内联状态
     const [isLogModalOpen, setIsLogModalOpen] = useState(false);
     const [smartDeductData, setSmartDeductData] = useState(null); // { imageSrc, mimeType, base64Raw }
-    const [aiProvider, setAiProvider] = useState(() => localStorage.getItem('perler-ai-provider') || 'gemini');
+    // 🚀 已将默认模型修改为 zhipu
+    const [aiProvider, setAiProvider] = useState(() => localStorage.getItem('perler-ai-provider') || 'zhipu');
     
     // 操作区表单状态
     const [lowStockThreshold, setLowStockThreshold] = useState(() => { const saved = localStorage.getItem('perler-low-stock-threshold'); return saved ? Number(saved) : 200; });
@@ -234,9 +232,6 @@ const InventoryTab = ({
                 showToast={showToast}
                 aiProvider={aiProvider}
                 setAiProvider={setAiProvider}
-                apiKeys={apiKeys}
-                setApiKeys={setApiKeys}
-                saveApiConfigToDb={saveApiConfigToDb}
             />
         </div>
     );
