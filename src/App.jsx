@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
-// 🚀 新增引入 Globe 图标
-import { LogOut, LayoutGrid, BookHeart, PackageSearch, PaintBucket, Sparkles, Brush, Globe } from 'lucide-react';
+// 🚀 新增引入 RefreshCw 图标用于强制刷新
+import { LogOut, LayoutGrid, BookHeart, PackageSearch, PaintBucket, Sparkles, Brush, Globe, RefreshCw } from 'lucide-react';
 
 import { useSupabase } from './hooks/useSupabase';
 import { usePatternGenerator } from './hooks/usePatternGenerator';
@@ -14,7 +14,6 @@ import GeneratorTab from './features/Generator/GeneratorTab';
 import JournalTab from './features/Journal/JournalTab';
 import InventoryTab from './features/Inventory/InventoryTab';
 import DiyTab from './features/DiyBoard/DiyTab';
-// 🚀 引入图纸广场组件
 import GalleryTab from './features/Gallery/GalleryTab';
 
 export default function App() {
@@ -87,6 +86,14 @@ export default function App() {
     e.target.value = null;
   };
 
+  // 🚀 核心缓存破除魔法
+  const handleForceRefresh = () => {
+    // 强制在 URL 后面加一个当前时间戳，浏览器会认为这是一个全新的网页，彻底无视旧缓存！
+    const currentUrl = new URL(window.location.href);
+    currentUrl.searchParams.set('v', new Date().getTime());
+    window.location.replace(currentUrl.toString());
+  };
+
   const [colorPickerConfig, setColorPickerConfig] = useState({
     isOpen: false, mode: 'exclude', searchQuery: '', tempSelectedColors: [], callback: null
   });
@@ -135,7 +142,6 @@ export default function App() {
     );
   }
 
-  // 🚀 将“图纸广场”加入顶部与底部导航栏
   const NAV_TABS = [
     { id: 'generator', icon: LayoutGrid, label: '图纸生成与画板', shortLabel: '图纸' },
     { id: 'diy', icon: Brush, label: 'DIY 自由画板', shortLabel: '画板' },
@@ -148,13 +154,14 @@ export default function App() {
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
       <Toast message={toastMsg} />
 
-      <ConfirmDialog
-        isOpen={!!dialog}
-        message={dialog?.message}
-        onConfirm={dialog?.onConfirm}
-        onCancel={() => setDialog(null)}
-        customButtons={dialog?.customButtons}
-      />
+      {/* 🚀 修复 ConfirmDialog 偶尔不弹出的问题：强行注入 isOpen=true */}
+      {dialog && (
+        <ConfirmDialog
+          isOpen={true}
+          {...dialog}
+          onCancel={() => setDialog(null)}
+        />
+      )}
 
       <header className="bg-white border-b border-slate-200 sticky top-0 z-[100] shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -163,8 +170,20 @@ export default function App() {
               <Sparkles className="w-6 h-6 md:w-8 md:h-8 text-indigo-600 mr-2 md:mr-3" />
               <h1 className="text-lg md:text-xl font-black text-slate-800 tracking-tight">半墨の工作台</h1>
             </div>
-            <div className="flex items-center gap-4">
+            
+            <div className="flex items-center gap-2 md:gap-4">
               <span className="text-sm font-bold text-slate-600 hidden md:inline-block">嗨，{supabaseHook.accountName}</span>
+              
+              {/* 🌟 新增的强刷缓存按钮 */}
+              <button 
+                onClick={handleForceRefresh} 
+                className="p-2 text-indigo-500 hover:text-indigo-700 hover:bg-indigo-50 rounded-full transition-colors flex items-center" 
+                title="清除缓存并拉取最新版本"
+              >
+                <RefreshCw className="w-5 h-5" />
+                <span className="hidden sm:inline ml-1.5 text-sm font-bold">更新网页</span>
+              </button>
+
               <button onClick={supabaseHook.logout} className="p-2 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-full transition-colors" title="退出登录">
                 <LogOut className="w-5 h-5" />
               </button>
@@ -172,7 +191,6 @@ export default function App() {
           </div>
         </div>
 
-        {/* PC 端顶部导航栏（支持横向滚动以防挤压） */}
         <div className="hidden md:block bg-slate-100/50 border-t border-slate-200 px-2 md:px-0">
           <div className="max-w-7xl mx-auto flex space-x-2 lg:space-x-4 p-2 px-6 overflow-x-auto scrollbar-none">
             {NAV_TABS.map(tab => (
@@ -213,19 +231,18 @@ export default function App() {
             openColorPicker={openColorPicker}
             setTabInterceptor={setTabInterceptor}
             setIsBottomNavHidden={setIsBottomNavHidden}
-            supabase={supabaseHook.supabase} /* 🚀 注入 */
-            roomKey={supabaseHook.roomKey}   /* 🚀 注入 */
+            supabase={supabaseHook.supabase}
+            roomKey={supabaseHook.roomKey}
           />
         )}
 
-        {/* 🚀 挂载广场组件，并传入 roomKey、编辑/删除所需要的跳转方法、二级弹窗接口 */}
         {activeTab === 'gallery' && (
           <GalleryTab
             supabase={supabaseHook.supabase}
             roomKey={supabaseHook.roomKey}
             showToast={showToast}
-            onSwitchToDiy={() => handleTabChange('diy')} /* 🚀 传导跳转权限 */
-            setDialog={setDialog} /* 🚀 传导二级确认框 */
+            onSwitchToDiy={() => handleTabChange('diy')} 
+            setDialog={setDialog} 
           />
         )}
 
@@ -280,6 +297,7 @@ export default function App() {
         </nav>
       )}
 
+      {/* 🚀 移除了多余的 removebg 传参，保持代码清爽 */}
       {showCropper && cropperSrc && (
         <ImageCropper
           src={cropperSrc}
@@ -288,9 +306,6 @@ export default function App() {
             setShowCropper(false);
           }}
           onCancel={() => setShowCropper(false)}
-          showToast={showToast}
-          removebgKey={supabaseHook.apiKeys.removebg}
-          onUpdateRemovebgKey={key => supabaseHook.saveApiConfigToDb('removebg', key)}
         />
       )}
 
