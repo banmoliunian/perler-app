@@ -7,3 +7,5 @@ export const AI_CONFIG = {
   zhipu: import.meta.env.VITE_ZHIPU_API_KEY || '',
   qwen: import.meta.env.VITE_QWEN_API_KEY || ''
 };
+
+export const MAX_IMAGE_SIZE = 800;
