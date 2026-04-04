@@ -1,8 +1,0 @@
-{
-    "rewrites": [
-      {
-        "source": "/hf-proxy/:match*",
-        "destination": "https://hf-mirror.com/:match*"
-      }
-    ]
-  }
