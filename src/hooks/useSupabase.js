@@ -34,7 +34,6 @@ export const useSupabase = (showToast) => {
   useEffect(() => {
     if (!supabase) return;
 
-    // 获取当前可用会话
     supabase.auth.getSession().then(({ data: { session } }) => {
         if (session) {
             setRoomKey(session.user.id);
@@ -43,7 +42,6 @@ export const useSupabase = (showToast) => {
         }
     });
 
-    // 实时监听登入/登出事件
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
         if (session) {
             setRoomKey(session.user.id);
@@ -80,7 +78,8 @@ export const useSupabase = (showToast) => {
     };
 
     const fetchLogs = async () => { 
-      const { data, error } = await supabase.from('perler_inventory_logs').select('*').eq('room_key', roomKey).order('created_at', { ascending: false }).limit(50);
+      // 🚀 1. 移除了 .limit(50) 限制，拉取全部云端日志
+      const { data, error } = await supabase.from('perler_inventory_logs').select('*').eq('room_key', roomKey).order('created_at', { ascending: false });
       if (!error && data) setInventoryLogs(data); 
     };
     
@@ -88,10 +87,11 @@ export const useSupabase = (showToast) => {
     fetchInventory(); 
     fetchLogs();
 
-    // 实时订阅通道
     const journalSub = supabase.channel('custom-journal-channel').on('postgres_changes', { event: '*', schema: 'public', table: 'perler_journals', filter: `room_key=eq.${roomKey}` }, () => fetchJournals()).subscribe();
     const inventorySub = supabase.channel('custom-inventory-channel').on('postgres_changes', { event: '*', schema: 'public', table: 'perler_inventory', filter: `room_key=eq.${roomKey}` }, (payload) => { if (payload.new && payload.new.stock) setInventory(payload.new.stock); }).subscribe();
-    const logsSub = supabase.channel('custom-logs-channel').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'perler_inventory_logs', filter: `room_key=eq.${roomKey}` }, (payload) => { setInventoryLogs(prev => [payload.new, ...prev].slice(0, 50)); }).subscribe();
+    
+    // 🚀 2. 移除了实时更新时的 .slice(0, 50) 截断限制
+    const logsSub = supabase.channel('custom-logs-channel').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'perler_inventory_logs', filter: `room_key=eq.${roomKey}` }, (payload) => { setInventoryLogs(prev => [payload.new, ...prev]); }).subscribe();
 
     return () => { 
       supabase.removeChannel(journalSub); 
@@ -113,7 +113,6 @@ export const useSupabase = (showToast) => {
 
   // ================= 核心操作方法 =================
 
-  // 全面接管官方 Auth 登录 API
   const login = async (email, password) => {
     const em = email.toLowerCase().trim(); 
     if(!em || !password) return;
@@ -135,7 +134,6 @@ export const useSupabase = (showToast) => {
         return;
     }
     
-    // 无后端的纯本地降级模式
     try {
       const shortName = em.split('@')[0];
       localStorage.setItem('perler-room-key', 'local-offline-mode');
@@ -146,7 +144,6 @@ export const useSupabase = (showToast) => {
     } catch(err) {}
   };
 
-  // 安全退出
   const logout = useCallback(async () => {
     if (supabase) {
         await supabase.auth.signOut();
@@ -162,7 +159,6 @@ export const useSupabase = (showToast) => {
     showToast("已安全退出工作台");
   }, [supabase, showToast]);
 
-  // 同步库存数据
   const syncInventoryData = async (newStock) => {
     setInventory(newStock);
     if (supabase && roomKey) {
@@ -179,7 +175,6 @@ export const useSupabase = (showToast) => {
     }
   };
 
-  // 写入库存日志
   const logInventoryAction = async (actionType, message, changes = null) => {
     const newLog = { 
         room_key: roomKey, 
@@ -192,7 +187,8 @@ export const useSupabase = (showToast) => {
         try { await supabase.from('perler_inventory_logs').insert([newLog]); } 
         catch (e) { console.error("Log write failed", e); } 
     } else { 
-        setInventoryLogs(prev => [{ id: Date.now().toString(), ...newLog }, ...prev].slice(0, 50));
+        // 🚀 3. 移除了本地单机模式写入日志时的 .slice(0, 50) 截断限制
+        setInventoryLogs(prev => [{ id: Date.now().toString(), ...newLog }, ...prev]);
     }
   };
 
