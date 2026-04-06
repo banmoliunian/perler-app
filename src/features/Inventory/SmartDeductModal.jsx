@@ -123,8 +123,8 @@ const SmartDeductModal = ({
                     <div className="p-4 md:p-6 bg-white border-b border-slate-200 flex flex-col gap-3 shrink-0">
                         <label className="text-sm font-bold text-slate-800">1. 选择图像识别引擎</label>
                         <select value={aiProvider} onChange={e => setAiProvider(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none font-medium">
-                            <option value="zhipu">智谱清言 GLM-4V (国内推荐)</option>
-                            <option value="qwen">通义千问 Qwen-VL-Max</option>
+                            <option value="zhipu">智谱清言</option>
+                            <option value="qwen">通义千问</option>
                         </select>
                         <button onClick={runAiAnalysis} disabled={modalState.isLoading} className="w-full mt-2 bg-indigo-600 text-white rounded-lg py-2.5 text-sm font-bold hover:bg-indigo-700 transition-colors flex justify-center items-center disabled:opacity-50 shadow-sm shadow-indigo-200">
                             {modalState.isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin"/> : <ScanSearch className="w-4 h-4 mr-2"/>}
