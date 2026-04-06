@@ -27,7 +27,7 @@ export default async function handler(req, res) {
         if (aiProvider === 'zhipu') {
             url = 'https://open.bigmodel.cn/api/paas/v4/chat/completions';
             payload = {
-                model: 'glm-4v',
+                model: 'glm-5v-turbo',
                 messages: [{ role: 'user', content: [ { type: 'text', text: prompt }, { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Raw}` } } ] }]
             };
         } else {
