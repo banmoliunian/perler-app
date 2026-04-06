@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 // 🚀 新增引入 RefreshCw 图标用于强制刷新
-import { LogOut, LayoutGrid, BookHeart, PackageSearch, PaintBucket, Sparkles, Brush, Globe, RefreshCw } from 'lucide-react';
+import { LogOut, LayoutGrid, BookHeart, PackageSearch, PaintBucket, Sparkles, Brush, Globe, RefreshCw, ClipboardList } from 'lucide-react';
 
 import { useSupabase } from './hooks/useSupabase';
 import { usePatternGenerator } from './hooks/usePatternGenerator';
@@ -15,6 +15,7 @@ import JournalTab from './features/Journal/JournalTab';
 import InventoryTab from './features/Inventory/InventoryTab';
 import DiyTab from './features/DiyBoard/DiyTab';
 import GalleryTab from './features/Gallery/GalleryTab';
+import OrderTab from './features/Order/OrderTab';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('generator');
@@ -147,7 +148,8 @@ export default function App() {
     { id: 'diy', icon: Brush, label: 'DIY 自由画板', shortLabel: '画板' },
     { id: 'gallery', icon: Globe, label: '图纸广场', shortLabel: '广场' },
     { id: 'journal', icon: BookHeart, label: '拼豆创作日记', shortLabel: '日记' },
-    { id: 'inventory', icon: PackageSearch, label: '云端库存大厅', shortLabel: '库存' }
+    { id: 'inventory', icon: PackageSearch, label: '云端库存大厅', shortLabel: '库存' },
+    { id: 'order', icon: ClipboardList, label: '接单与算料', shortLabel: '接单' }
   ];
 
   return (
@@ -266,6 +268,18 @@ export default function App() {
             apiKeys={supabaseHook.apiKeys}
             setApiKeys={supabaseHook.setApiKeys}
             saveApiConfigToDb={supabaseHook.saveApiConfigToDb}
+            showToast={showToast}
+            setDialog={setDialog}
+          />
+        )}
+
+        {activeTab === 'order' && (
+          <OrderTab
+            supabase={supabaseHook.supabase}
+            roomKey={supabaseHook.roomKey}
+            inventory={supabaseHook.inventory}
+            syncInventoryData={supabaseHook.syncInventoryData}
+            logInventoryAction={supabaseHook.logInventoryAction}
             showToast={showToast}
             setDialog={setDialog}
           />
