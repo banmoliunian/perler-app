@@ -93,7 +93,6 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
 
     return (
         <div className="space-y-6 animate-in fade-in duration-300">
-            {/* 头部与列表展示区保持不变 */}
             <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between md:items-center gap-4">
                 <div>
                     <h2 className="text-xl font-bold text-slate-900 flex items-center">
@@ -157,17 +156,19 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
 
             {/* 新建订单弹窗 */}
             {isCreateModalOpen && (
-                // 🚀 修复1：手机端 p-0 紧贴边缘，使用 100dvh (动态视口高度，完美避开浏览器地址栏和虚拟键盘问题)
-                <div className="fixed inset-0 z-[1000] bg-slate-900/80 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4">
-                    <div className="bg-white w-full max-w-5xl h-[100dvh] md:h-[90vh] flex flex-col rounded-none md:rounded-2xl overflow-hidden shadow-2xl animate-in slide-in-from-bottom-full md:zoom-in-95 duration-300">
+                // 🚀 核心修复点 1：最外层使用 flex-col 铺满，避免高度错乱
+                <div className="fixed inset-0 z-[1000] bg-slate-900/80 backdrop-blur-sm flex flex-col md:items-center md:justify-center p-0 md:p-4">
+                    {/* 🚀 核心修复点 2：手机端设为 flex-1 (填满屏幕)，电脑端设为固定高度 90vh */}
+                    <div className="bg-white w-full flex-1 md:flex-none md:h-[90vh] max-w-5xl flex flex-col rounded-none md:rounded-2xl overflow-hidden shadow-2xl animate-in slide-in-from-bottom-full md:zoom-in-95 duration-300">
                         
+                        {/* 顶栏 (固定) */}
                         <div className="p-4 md:p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0 shadow-sm z-10">
                             <h3 className="text-lg font-bold">新建接单记录</h3>
                             <button onClick={() => setIsCreateModalOpen(false)} disabled={isCreatingOrder} className="text-slate-400 hover:text-slate-600 p-1 disabled:opacity-50 bg-slate-100 rounded-full md:bg-transparent"><X /></button>
                         </div>
                         
-                        {/* 🚀 修复2：取消内层滚动嵌套！让整个主体内容作为统一的一个长页面滚动 */}
-                        <div className="flex-1 overflow-y-auto flex flex-col p-4 md:p-6 space-y-5 bg-white">
+                        {/* 🚀 核心修复点 3：中间内容区加入 min-h-0，这是让内部滚动条正常工作的魔法属性！ */}
+                        <div className="flex-1 min-h-0 overflow-y-auto p-4 md:p-6 space-y-5 bg-white">
                             
                             <div className="shrink-0 flex flex-col md:flex-row gap-4 md:gap-6">
                                 <div className="flex-1">
@@ -200,7 +201,6 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                             </div>
 
                             {tempSubTasks.length > 0 && (
-                                // 🚀 修复3：移除这里的 min-h-0 和内层滚动限定，让它随内容自动长高
                                 <div className="flex flex-col bg-slate-50 border border-slate-200 rounded-xl overflow-hidden shadow-sm">
                                     <div className="p-3 bg-white border-b border-slate-200 flex justify-between items-center shrink-0">
                                         <h4 className="text-sm font-bold text-slate-800 flex items-center flex-wrap gap-2">
@@ -224,7 +224,6 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                                                     </div>
                                                 </div>
 
-                                                {/* 🚀 修复4：移除了这里的 max-h 和 overflow-y-auto，让色号列表在手机上完全展开，不隐藏内容 */}
                                                 <div className="w-full md:w-2/3 p-3 md:p-4 flex flex-col bg-white md:bg-slate-50/50 md:max-h-[350px] md:overflow-y-auto scrollbar-thin">
                                                     {task.error && <div className="text-xs text-red-500 font-bold mb-3 bg-red-50 p-2 rounded border border-red-100">⚠️ AI 解析失败，请手动看左图添加色号</div>}
                                                     
@@ -267,11 +266,11 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                                 </div>
                             )}
                             
-                            {/* 底部垫片：防止滑到最下面时被系统的安全区（如 iPhone 的小白条）遮挡 */}
-                            <div className="h-6 md:hidden"></div>
+                            {/* 底部垫片 */}
+                            <div className="h-4 md:hidden"></div>
                         </div>
 
-                        {/* 固定在底部的操作栏 */}
+                        {/* 底栏 (固定) */}
                         <div className="p-4 md:p-5 border-t border-slate-200 bg-white flex justify-end gap-3 shrink-0 shadow-[0_-10px_15px_-3px_rgba(0,0,0,0.05)] z-10 pb-safe">
                             <button onClick={() => setIsCreateModalOpen(false)} disabled={isCreatingOrder} className="px-5 py-3 bg-slate-100 text-slate-700 rounded-xl hover:bg-slate-200 text-sm font-bold transition-colors disabled:opacity-50 w-full md:w-auto">取消放弃</button>
                             <button 
@@ -290,7 +289,6 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                 </div>
             )}
 
-            {/* 订单详情组件 */}
             {selectedOrder && (
                 <OrderDetailModal 
                     order={orders.find(o => o.id === selectedOrder.id)} 
