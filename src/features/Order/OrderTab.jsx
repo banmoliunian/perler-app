@@ -16,7 +16,6 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
     const [analyzeProgress, setAnalyzeProgress] = useState(null); 
     const [tempSubTasks, setTempSubTasks] = useState([]); 
     
-    // 🚀 防重复提交：新增建单 Loading 状态
     const [isCreatingOrder, setIsCreatingOrder] = useState(false);
 
     const handleFilesSelect = async (e) => {
@@ -65,9 +64,7 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
     };
 
     const handleConfirmCreate = async () => {
-        // 🚀 防重复提交：如果正在创建中，直接拦截任何多余的点击
         if (isCreatingOrder) return;
-
         if (!customerName.trim()) return showToast("⚠️ 请填写订单/客户名称");
         if (tempSubTasks.length === 0) return showToast("⚠️ 请先上传图纸解析色号");
         
@@ -81,9 +78,7 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
             return showToast("⚠️ 有图纸未包含任何有效色号，请检查校对列表！");
         }
         
-        // 🚀 防重复提交：开启 Loading 状态，锁定按钮
         setIsCreatingOrder(true);
-        
         try {
             const success = await createOrder(customerName, cleanedTasks);
             if (success) {
@@ -92,14 +87,13 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                 setTempSubTasks([]);
             }
         } finally {
-            // 🚀 防重复提交：无论成功还是失败（比如网络断了报错），都必须释放按钮锁定状态
             setIsCreatingOrder(false);
         }
     };
 
     return (
         <div className="space-y-6 animate-in fade-in duration-300">
-            {/* 头部区域 */}
+            {/* 头部与列表展示区保持不变 */}
             <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between md:items-center gap-4">
                 <div>
                     <h2 className="text-xl font-bold text-slate-900 flex items-center">
@@ -115,7 +109,6 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                 </button>
             </div>
 
-            {/* 订单列表展示区 */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {isLoadingOrders ? (
                     <div className="col-span-full py-12 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-indigo-500" /></div>
@@ -144,13 +137,10 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                                         <span className="shrink-0 px-2 py-0.5 bg-amber-100 text-amber-700 text-[10px] rounded font-bold">进行中</span>
                                     )}
                                 </div>
-                                
                                 <div className="text-sm text-slate-500 mb-4 flex-1">包含 {totalCount} 张图纸</div>
-                                
                                 <div className="mt-auto">
                                     <div className="flex justify-between text-xs font-bold text-slate-500 mb-1">
-                                        <span>进度</span>
-                                        <span>{completedCount}/{totalCount}</span>
+                                        <span>进度</span><span>{completedCount}/{totalCount}</span>
                                     </div>
                                     <div className="w-full bg-slate-100 rounded-full h-2 mb-4 overflow-hidden">
                                         <div className={`h-2 rounded-full transition-all duration-500 ${order.status === 'completed' ? 'bg-green-500' : 'bg-indigo-500'}`} style={{ width: `${progress}%` }}></div>
@@ -167,26 +157,27 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
 
             {/* 新建订单弹窗 */}
             {isCreateModalOpen && (
-                <div className="fixed inset-0 z-[1000] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2 md:p-4">
-                    <div className="bg-white w-full max-w-5xl h-[95vh] md:h-[90vh] flex flex-col rounded-2xl overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
+                // 🚀 修复1：手机端 p-0 紧贴边缘，使用 100dvh (动态视口高度，完美避开浏览器地址栏和虚拟键盘问题)
+                <div className="fixed inset-0 z-[1000] bg-slate-900/80 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4">
+                    <div className="bg-white w-full max-w-5xl h-[100dvh] md:h-[90vh] flex flex-col rounded-none md:rounded-2xl overflow-hidden shadow-2xl animate-in slide-in-from-bottom-full md:zoom-in-95 duration-300">
                         
-                        <div className="p-4 md:p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
+                        <div className="p-4 md:p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0 shadow-sm z-10">
                             <h3 className="text-lg font-bold">新建接单记录</h3>
-                            <button onClick={() => setIsCreateModalOpen(false)} disabled={isCreatingOrder} className="text-slate-400 hover:text-slate-600 p-1 disabled:opacity-50"><X /></button>
+                            <button onClick={() => setIsCreateModalOpen(false)} disabled={isCreatingOrder} className="text-slate-400 hover:text-slate-600 p-1 disabled:opacity-50 bg-slate-100 rounded-full md:bg-transparent"><X /></button>
                         </div>
                         
-                        <div className="flex-1 overflow-hidden flex flex-col p-4 md:p-6 space-y-4">
+                        {/* 🚀 修复2：取消内层滚动嵌套！让整个主体内容作为统一的一个长页面滚动 */}
+                        <div className="flex-1 overflow-y-auto flex flex-col p-4 md:p-6 space-y-5 bg-white">
                             
-                            {/* 上半部：基础信息输入 */}
-                            <div className="shrink-0 flex flex-col md:flex-row gap-4">
+                            <div className="shrink-0 flex flex-col md:flex-row gap-4 md:gap-6">
                                 <div className="flex-1">
-                                    <label className="block text-sm font-bold mb-1.5 md:mb-2">订单/客户名称 <span className="text-red-500">*</span></label>
-                                    <input type="text" value={customerName} onChange={e=>setCustomerName(e.target.value)} disabled={isCreatingOrder} placeholder="例如：客户A - 皮卡丘挂件5个" className="w-full border rounded-lg px-3 py-2 md:py-2.5 text-sm md:text-base focus:ring-2 focus:ring-indigo-400 font-medium disabled:bg-slate-100" />
+                                    <label className="block text-sm font-bold mb-1.5">订单/客户名称 <span className="text-red-500">*</span></label>
+                                    <input type="text" value={customerName} onChange={e=>setCustomerName(e.target.value)} disabled={isCreatingOrder} placeholder="例如：客户A - 皮卡丘挂件5个" className="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm md:text-base focus:ring-2 focus:ring-indigo-400 font-medium disabled:bg-slate-100 shadow-sm" />
                                 </div>
                                 <div className="flex-1">
-                                    <label className="block text-sm font-bold mb-1.5 md:mb-2">批量上传图纸解析 <span className="text-slate-400 font-normal">(支持多选)</span></label>
+                                    <label className="block text-sm font-bold mb-1.5">批量上传图纸解析 <span className="text-slate-400 font-normal">(支持多选)</span></label>
                                     {analyzeProgress ? (
-                                        <div className="bg-indigo-50 border border-indigo-100 p-2 md:p-2.5 rounded-xl flex items-center gap-3">
+                                        <div className="bg-indigo-50 border border-indigo-100 p-3 rounded-xl flex items-center gap-3 h-[50px] shadow-sm">
                                             <Loader2 className="w-5 h-5 animate-spin text-indigo-500 shrink-0" />
                                             <div className="min-w-0">
                                                 <p className="text-sm font-bold text-indigo-700">正在解析第 {analyzeProgress.current} / {analyzeProgress.total} 张</p>
@@ -194,12 +185,12 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                                             </div>
                                         </div>
                                     ) : (
-                                        <div className="flex gap-2">
-                                            <label className={`flex-1 border border-indigo-200 bg-indigo-50 text-indigo-600 py-2 md:py-2.5 rounded-lg flex justify-center items-center font-bold text-sm ${isCreatingOrder ? 'opacity-50 cursor-not-allowed' : 'hover:bg-indigo-100 cursor-pointer transition-colors'}`}>
+                                        <div className="flex gap-2 h-[50px]">
+                                            <label className={`flex-1 border border-indigo-200 bg-indigo-50 text-indigo-600 h-full rounded-xl flex justify-center items-center font-bold text-sm shadow-sm ${isCreatingOrder ? 'opacity-50 cursor-not-allowed' : 'hover:bg-indigo-100 cursor-pointer transition-colors'}`}>
                                                 <Plus className="w-4 h-4 mr-1" /> 选择多张图纸
                                                 <input type="file" multiple accept="image/*" className="hidden" onChange={handleFilesSelect} disabled={isCreatingOrder} />
                                             </label>
-                                            <select value={aiProvider} onChange={e => setAiProvider(e.target.value)} disabled={isCreatingOrder} className="border rounded-lg px-2 text-sm focus:ring-2 focus:ring-indigo-400 font-medium text-slate-700 w-28 md:w-32 disabled:bg-slate-100">
+                                            <select value={aiProvider} onChange={e => setAiProvider(e.target.value)} disabled={isCreatingOrder} className="border border-slate-200 rounded-xl px-2 h-full text-sm focus:ring-2 focus:ring-indigo-400 font-medium text-slate-700 w-28 md:w-32 disabled:bg-slate-100 shadow-sm bg-white">
                                                 <option value="zhipu">智谱 GLM</option>
                                                 <option value="qwen">通义千问</option>
                                             </select>
@@ -208,68 +199,65 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                                 </div>
                             </div>
 
-                            {/* 下半部：强力人工校对区 */}
                             {tempSubTasks.length > 0 && (
-                                <div className="flex-1 flex flex-col min-h-0 bg-slate-50 border border-slate-200 rounded-xl overflow-hidden">
-                                    <div className="p-2 md:p-3 bg-white border-b border-slate-200 flex justify-between items-center shrink-0">
+                                // 🚀 修复3：移除这里的 min-h-0 和内层滚动限定，让它随内容自动长高
+                                <div className="flex flex-col bg-slate-50 border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+                                    <div className="p-3 bg-white border-b border-slate-200 flex justify-between items-center shrink-0">
                                         <h4 className="text-sm font-bold text-slate-800 flex items-center flex-wrap gap-2">
                                             <span>👀 人工校对区 ({tempSubTasks.length} 张图)</span>
                                             <span className="text-[10px] md:text-xs font-normal text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">请核对 AI 结果</span>
                                         </h4>
-                                        <button onClick={() => setTempSubTasks([])} disabled={isCreatingOrder} className="text-xs font-bold text-red-500 hover:text-red-600 bg-red-50 px-2 py-1 rounded shrink-0 disabled:opacity-50">清空</button>
+                                        <button onClick={() => setTempSubTasks([])} disabled={isCreatingOrder} className="text-xs font-bold text-red-500 hover:text-red-600 bg-red-50 px-3 py-1.5 rounded-lg shrink-0 disabled:opacity-50">清空列表</button>
                                     </div>
 
-                                    <div className="flex-1 overflow-y-auto p-2 md:p-4 space-y-3 md:space-y-4 scrollbar-thin">
+                                    <div className="p-3 md:p-4 space-y-4">
                                         {tempSubTasks.map((task) => (
                                             <div key={task.id} className={`bg-white border rounded-xl shadow-sm flex flex-col md:flex-row overflow-hidden ${task.error ? 'border-red-300' : 'border-slate-200'}`}>
                                                 
-                                                <div className="w-full md:w-1/3 bg-slate-100 border-b md:border-b-0 md:border-r border-slate-200 p-2 flex flex-col">
-                                                    <div className="flex justify-between items-center mb-2 px-1">
-                                                        <span className="text-xs font-bold text-slate-600 truncate mr-2" title={task.name}>{task.name}</span>
-                                                        <button onClick={() => handleRemoveTask(task.id)} disabled={isCreatingOrder} className="text-slate-400 hover:text-red-500 p-1 bg-white rounded shadow-sm shrink-0 disabled:opacity-50"><Trash2 className="w-3.5 h-3.5"/></button>
+                                                <div className="w-full md:w-1/3 bg-slate-100/50 border-b md:border-b-0 md:border-r border-slate-200 p-3 flex flex-col">
+                                                    <div className="flex justify-between items-center mb-3">
+                                                        <span className="text-sm font-bold text-slate-600 truncate mr-2" title={task.name}>{task.name}</span>
+                                                        <button onClick={() => handleRemoveTask(task.id)} disabled={isCreatingOrder} className="text-slate-400 hover:text-red-500 p-1.5 bg-white rounded-lg shadow-sm shrink-0 disabled:opacity-50"><Trash2 className="w-4 h-4"/></button>
                                                     </div>
-                                                    <div className="flex-1 min-h-[120px] md:min-h-[150px] relative bg-white rounded border border-slate-200 flex items-center justify-center p-1">
-                                                        {task.image ? <img src={task.image} className="max-w-full max-h-[150px] md:max-h-[250px] object-contain mix-blend-multiply" alt="原图"/> : <span className="text-slate-400 text-xs">无图纸</span>}
+                                                    <div className="flex-1 min-h-[160px] relative bg-white rounded-lg border border-slate-200 flex items-center justify-center p-2 shadow-inner">
+                                                        {task.image ? <img src={task.image} className="max-w-full max-h-[180px] md:max-h-[250px] object-contain mix-blend-multiply" alt="原图"/> : <span className="text-slate-400 text-xs">无图纸</span>}
                                                     </div>
                                                 </div>
 
-                                                <div className="w-full md:w-2/3 p-2 md:p-4 flex flex-col max-h-[250px] md:max-h-[300px] bg-slate-50/50">
-                                                    {task.error && <div className="text-xs text-red-500 font-bold mb-2">⚠️ AI 解析失败，请手动看左图添加色号</div>}
+                                                {/* 🚀 修复4：移除了这里的 max-h 和 overflow-y-auto，让色号列表在手机上完全展开，不隐藏内容 */}
+                                                <div className="w-full md:w-2/3 p-3 md:p-4 flex flex-col bg-white md:bg-slate-50/50 md:max-h-[350px] md:overflow-y-auto scrollbar-thin">
+                                                    {task.error && <div className="text-xs text-red-500 font-bold mb-3 bg-red-50 p-2 rounded border border-red-100">⚠️ AI 解析失败，请手动看左图添加色号</div>}
                                                     
-                                                    <div className="flex-1 overflow-y-auto space-y-1.5 md:space-y-2 pr-1 md:pr-2 scrollbar-thin">
+                                                    <div className="space-y-2">
                                                         {task.items.length === 0 && !task.error && (
-                                                            <div className="text-center text-slate-400 py-4 text-sm">未识别出色号，请手动添加</div>
+                                                            <div className="text-center text-slate-400 py-6 text-sm bg-slate-50 rounded-xl border border-dashed border-slate-200">未识别出色号，请手动添加</div>
                                                         )}
                                                         {task.items.map((item, idx) => {
                                                             const color = MARD_PALETTE.find(c => c.id === item.id);
                                                             return (
-                                                                <div key={idx} className="flex items-center gap-1.5 md:gap-2 bg-white p-1.5 md:p-2 rounded-lg border border-slate-200 shadow-sm w-full">
-                                                                    <div className="w-5 h-5 md:w-6 md:h-6 rounded shadow-sm border border-slate-200 shrink-0" style={{backgroundColor: color ? `rgb(${color.rgb.join(',')})` : '#eee'}} />
-                                                                    
+                                                                <div key={idx} className="flex items-center gap-2 bg-slate-50 md:bg-white p-2 rounded-xl border border-slate-200 shadow-sm w-full">
+                                                                    <div className="w-6 h-6 rounded border border-slate-300 shrink-0 shadow-inner" style={{backgroundColor: color ? `rgb(${color.rgb.join(',')})` : '#eee'}} />
                                                                     <input 
                                                                         type="text" placeholder="色号" value={item.id} disabled={isCreatingOrder}
                                                                         onChange={(e) => handleUpdateTaskItem(task.id, idx, 'id', e.target.value)} 
-                                                                        className="w-12 md:w-16 min-w-0 bg-slate-50 border border-slate-200 rounded px-1.5 md:px-2 py-1 text-xs md:text-sm font-bold uppercase focus:ring-1 focus:ring-indigo-400 outline-none disabled:opacity-60" 
+                                                                        className="w-14 md:w-16 min-w-0 bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-sm font-bold uppercase focus:ring-2 focus:ring-indigo-400 focus:border-transparent outline-none disabled:bg-slate-100 transition-shadow" 
                                                                     />
-                                                                    
                                                                     <input 
                                                                         type="number" placeholder="数量" value={item.count || ''} disabled={isCreatingOrder}
                                                                         onChange={(e) => handleUpdateTaskItem(task.id, idx, 'count', e.target.value)} 
-                                                                        className="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded px-1 md:px-2 py-1 text-xs md:text-sm font-medium focus:ring-1 focus:ring-indigo-400 outline-none text-center disabled:opacity-60" 
+                                                                        className="flex-1 min-w-0 bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-sm font-medium focus:ring-2 focus:ring-indigo-400 focus:border-transparent outline-none text-center disabled:bg-slate-100 transition-shadow" 
                                                                     />
-                                                                    
-                                                                    <span className="text-[10px] md:text-xs text-slate-400 shrink-0 whitespace-nowrap">颗</span>
-                                                                    
-                                                                    <button onClick={() => handleRemoveTaskItem(task.id, idx)} disabled={isCreatingOrder} className="p-1 md:p-1.5 text-slate-400 hover:text-red-500 bg-slate-50 hover:bg-red-50 rounded shrink-0 ml-auto transition-colors disabled:opacity-50">
-                                                                        <Trash2 className="w-3.5 h-3.5 md:w-4 md:h-4" />
+                                                                    <span className="text-xs text-slate-500 shrink-0 font-medium">颗</span>
+                                                                    <button onClick={() => handleRemoveTaskItem(task.id, idx)} disabled={isCreatingOrder} className="p-2 text-slate-400 hover:text-red-500 bg-white hover:bg-red-50 rounded-lg shrink-0 ml-1 transition-colors border border-transparent hover:border-red-100 shadow-sm">
+                                                                        <Trash2 className="w-4 h-4" />
                                                                     </button>
                                                                 </div>
                                                             );
                                                         })}
                                                     </div>
                                                     
-                                                    <button onClick={() => handleAddTaskItem(task.id)} disabled={isCreatingOrder} className="mt-2 md:mt-3 w-full py-1.5 md:py-2 border-2 border-dashed border-indigo-200 text-indigo-500 hover:bg-indigo-50 rounded-lg text-xs md:text-sm font-bold flex justify-center items-center transition-colors shrink-0 disabled:opacity-50 disabled:bg-slate-50">
-                                                        <Plus className="w-3.5 h-3.5 md:w-4 md:h-4 mr-1" /> 添加色号
+                                                    <button onClick={() => handleAddTaskItem(task.id)} disabled={isCreatingOrder} className="mt-4 w-full py-2.5 border-2 border-dashed border-indigo-200 text-indigo-500 hover:bg-indigo-50 rounded-xl text-sm font-bold flex justify-center items-center transition-colors shrink-0 disabled:opacity-50 disabled:bg-slate-50 bg-white">
+                                                        <Plus className="w-4 h-4 mr-1" /> 手动添加一行色号
                                                     </button>
                                                 </div>
 
@@ -278,18 +266,21 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                                     </div>
                                 </div>
                             )}
+                            
+                            {/* 底部垫片：防止滑到最下面时被系统的安全区（如 iPhone 的小白条）遮挡 */}
+                            <div className="h-6 md:hidden"></div>
                         </div>
 
-                        <div className="p-4 md:p-5 border-t border-slate-100 bg-white flex justify-end gap-3 shrink-0 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
-                            <button onClick={() => setIsCreateModalOpen(false)} disabled={isCreatingOrder} className="px-4 md:px-5 py-2 md:py-2.5 bg-slate-100 text-slate-700 rounded-xl hover:bg-slate-200 text-sm font-bold transition-colors disabled:opacity-50">放弃</button>
-                            {/* 🚀 防重复提交：通过 disabled 和内部的 loading 状态联动 UI */}
+                        {/* 固定在底部的操作栏 */}
+                        <div className="p-4 md:p-5 border-t border-slate-200 bg-white flex justify-end gap-3 shrink-0 shadow-[0_-10px_15px_-3px_rgba(0,0,0,0.05)] z-10 pb-safe">
+                            <button onClick={() => setIsCreateModalOpen(false)} disabled={isCreatingOrder} className="px-5 py-3 bg-slate-100 text-slate-700 rounded-xl hover:bg-slate-200 text-sm font-bold transition-colors disabled:opacity-50 w-full md:w-auto">取消放弃</button>
                             <button 
                                 onClick={handleConfirmCreate} 
                                 disabled={tempSubTasks.length === 0 || !!analyzeProgress || isCreatingOrder} 
-                                className="min-w-[120px] px-5 md:px-8 py-2 md:py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-xl font-bold hover:from-indigo-700 hover:to-violet-700 disabled:opacity-50 disabled:from-indigo-400 disabled:to-violet-400 transition-all shadow-lg shadow-indigo-200 text-sm md:text-base flex items-center justify-center"
+                                className="w-full md:min-w-[160px] px-5 py-3 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-xl font-bold hover:from-indigo-700 hover:to-violet-700 disabled:opacity-50 disabled:from-indigo-400 disabled:to-violet-400 transition-all shadow-lg shadow-indigo-200/50 text-sm flex items-center justify-center"
                             >
                                 {isCreatingOrder ? (
-                                    <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> 创建中...</>
+                                    <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> 建单中...</>
                                 ) : (
                                     '校对无误，确认建单'
                                 )}
