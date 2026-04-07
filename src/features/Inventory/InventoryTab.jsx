@@ -12,13 +12,10 @@ const InventoryTab = ({
     showToast,
     setDialog
 }) => {
-    // 组件内联状态
     const [isLogModalOpen, setIsLogModalOpen] = useState(false);
-    const [smartDeductData, setSmartDeductData] = useState(null); // { imageSrc, mimeType, base64Raw }
-    // 🚀 已将默认模型修改为 zhipu
+    const [smartDeductData, setSmartDeductData] = useState(null); 
     const [aiProvider, setAiProvider] = useState(() => localStorage.getItem('perler-ai-provider') || 'zhipu');
     
-    // 操作区表单状态
     const [lowStockThreshold, setLowStockThreshold] = useState(() => { const saved = localStorage.getItem('perler-low-stock-threshold'); return saved ? Number(saved) : 200; });
     const [batchStockInput, setBatchStockInput] = useState(1000);
     const [replenishId, setReplenishId] = useState('');
@@ -26,11 +23,9 @@ const InventoryTab = ({
     const [correctId, setCorrectId] = useState('');
     const [correctAmount, setCorrectAmount] = useState(0);
 
-    // 同步配置到 localStorage
     useEffect(() => { localStorage.setItem('perler-ai-provider', aiProvider); }, [aiProvider]);
     useEffect(() => { localStorage.setItem('perler-low-stock-threshold', lowStockThreshold); }, [lowStockThreshold]);
 
-    // 智能扣减文件上传
     const handleSmartDeductUpload = (e) => {
         const file = e.target.files[0]; 
         if (!file) return;
@@ -44,7 +39,6 @@ const InventoryTab = ({
         e.target.value = null; 
     };
 
-    // 快速补货
     const handleReplenish = () => {
         const ids = replenishId.split(/[,，\s]+/).filter(Boolean);
         if (ids.length === 0) return showToast("⚠️ 请输入需要操作的色号！");
@@ -66,7 +60,6 @@ const InventoryTab = ({
         setReplenishId('');
     };
 
-    // 数量校正
     const handleSetSpecificStock = () => {
         const ids = correctId.split(/[,，\s]+/).filter(Boolean);
         if (ids.length === 0) return showToast("⚠️ 请输入需要校正的色号！");
@@ -88,7 +81,6 @@ const InventoryTab = ({
         setCorrectId('');
     };
 
-    // 批量初始化
     const handleBatchSetInventory = () => {
         setDialog({
             message: `确定要将所有颜色的豆子数量全部初始化为 ${batchStockInput} 颗吗？\n（这会覆盖当前的所有库存记录）`,
@@ -126,7 +118,6 @@ const InventoryTab = ({
                 </div>
               
                 <div className="flex flex-col gap-3 md:gap-4 pt-2">
-                    {/* 操作行一：上传图纸 & 缺货预警线 & 全初始化 */}
                     <div className="flex flex-col md:flex-row gap-3">
                         <label className="flex-1 flex justify-center md:justify-start items-center gap-2 bg-gradient-to-r from-indigo-50 to-violet-50 p-2.5 rounded-xl border border-indigo-200 shadow-sm cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition-all">
                            <ScanSearch className="w-4 h-4 md:w-5 md:h-5 text-indigo-600" />
@@ -149,7 +140,6 @@ const InventoryTab = ({
                         </div>
                     </div>
 
-                    {/* 操作行二：快速补货 & 数量校正 */}
                     <div className="flex flex-col lg:flex-row gap-3">
                         <div className="flex-1 flex flex-wrap md:flex-nowrap items-center gap-2 bg-emerald-50 p-2.5 rounded-xl border border-emerald-200 shadow-sm min-w-min">
                            <span className="text-xs md:text-sm font-bold text-emerald-800 flex items-center w-full md:w-auto shrink-0 mb-1 md:mb-0"><PlusCircle className="w-4 h-4 mr-1"/> 快速补货:</span>
@@ -170,7 +160,6 @@ const InventoryTab = ({
                 </div>
             </div>
 
-            {/* 缺货预警列表 */}
             {lowStockColors.length > 0 && (
                 <div className="bg-red-50 border border-red-200 p-4 md:p-5 rounded-xl md:rounded-2xl shadow-sm animate-in zoom-in-95 duration-300">
                     <div className="flex items-start gap-2 mb-3 md:mb-4">
@@ -191,7 +180,6 @@ const InventoryTab = ({
                 </div>
             )}
 
-            {/* 色板库存大网格 */}
             <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3 md:gap-4">
                {MARD_PALETTE.map(color => {
                   const stock = inventory[color.id] || 0;
@@ -211,7 +199,6 @@ const InventoryTab = ({
                })}
             </div>
 
-            {/* 挂载弹窗组件 */}
             <InventoryLogsModal 
                 isOpen={isLogModalOpen} 
                 onClose={() => setIsLogModalOpen(false)} 
@@ -232,6 +219,7 @@ const InventoryTab = ({
                 showToast={showToast}
                 aiProvider={aiProvider}
                 setAiProvider={setAiProvider}
+                setDialog={setDialog} /* 🚀 核心：将弹窗触发器传入给智能扣减组件 */
             />
         </div>
     );

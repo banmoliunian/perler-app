@@ -10,7 +10,8 @@ const SmartDeductModal = ({
   logInventoryAction,
   showToast,
   aiProvider,
-  setAiProvider
+  setAiProvider,
+  setDialog // 🚀 接收传入的弹窗触发器
 }) => {
   const [modalState, setModalState] = useState({
     isLoading: false,
@@ -28,30 +29,32 @@ const SmartDeductModal = ({
     setModalState(prev => ({ ...prev, isLoading: true }));
     
     try {
-        const res = await fetch('/api/analyze-image', {
+        const response = await fetch('/api/analyze-image', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 mimeType,
                 base64Raw,
-                aiProvider // 告诉后端我们想用哪个引擎
+                aiProvider
             })
         });
 
-        const data = await res.json();
-        
-        if (!res.ok) {
-            throw new Error(data.error || '后端处理异常');
+        if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.error || `服务器响应异常: ${response.status}`);
         }
 
-        const resultJsonStr = data.result;
+        const data = await response.json();
+        const resultJsonStr = data.result || "[]";
 
-        // 提取 JSON（防止大模型返回带 ```json 的标记）
         let cleaned = resultJsonStr.replace(/<\|.*?\|>/g, '');
         const firstBrace = cleaned.indexOf('{');
         const lastBrace = cleaned.lastIndexOf('}');
-        if (firstBrace !== -1 && lastBrace !== -1 && lastBrace >= firstBrace) cleaned = cleaned.substring(firstBrace, lastBrace + 1);
-        else cleaned = "{}";
+        if (firstBrace !== -1 && lastBrace !== -1 && lastBrace >= firstBrace) {
+            cleaned = cleaned.substring(firstBrace, lastBrace + 1);
+        } else {
+            cleaned = "{}";
+        }
         
         const result = JSON.parse(cleaned);
         let parsedItems = Array.isArray(result) ? result : (Array.isArray(result?.items) ? result.items : []);
@@ -68,7 +71,7 @@ const SmartDeductModal = ({
         if (validItems.length === 0) showToast("⚠️ 未能识别出色号，请检查图片是否包含清晰的图例。");
         else showToast("✨ AI 数量提取完成！");
     } catch (err) { 
-        console.error("分析失败:", err); 
+        console.error("AI Analysis Error:", err); 
         showToast(`⚠️ 提取失败: ${err.message}`);
         setModalState(prev => ({ ...prev, isLoading: false, hasAnalyzed: true, items: [] })); 
     }
@@ -86,6 +89,31 @@ const SmartDeductModal = ({
       const itemsToDeduct = items.filter(item => item.id && MARD_PALETTE.some(c => c.id === item.id) && item.count > 0);
       if (itemsToDeduct.length === 0) return showToast("⚠️ 没有检测到有效且数量大于 0 的色号！");
 
+      // 🚀 核心拦截：强力的库存充足性校验
+      const insufficientColors = [];
+      itemsToDeduct.forEach(item => {
+          const currentStock = inventory[item.id] || 0;
+          if (currentStock < item.count) {
+              insufficientColors.push(`色号 ${item.id} (缺 ${item.count - currentStock} 颗)`);
+          }
+      });
+
+      // 如果有任何一个颜色不够，立刻弹出警告阻断操作！
+      if (insufficientColors.length > 0) {
+          setDialog({
+              message: `⚠️ 库存不足，无法完成扣减！\n\n缺少以下原料：\n${insufficientColors.join('\n')}\n\n请在补充库存后再执行此操作。`,
+              customButtons: [
+                  {
+                      text: '我知道了',
+                      className: 'px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold hover:bg-indigo-700 transition-colors',
+                      onClick: () => setDialog(null) // 纯粹的阻断提示，点击关闭弹窗
+                  }
+              ]
+          });
+          return;
+      }
+
+      // 校验通过，安全执行扣减
       const newInventory = { ...inventory }; 
       const changes = {};
       let total = 0;
@@ -107,7 +135,6 @@ const SmartDeductModal = ({
   return (
     <div className="fixed inset-0 z-[1000] bg-slate-900/90 flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in duration-200">
          <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
-            {/* Header */}
             <div className="flex justify-between items-center px-6 py-4 border-b border-slate-200 bg-slate-50/50 shrink-0">
                 <h3 className="text-lg md:text-xl font-bold text-slate-900 flex items-center">
                   <ScanSearch className="w-5 h-5 mr-2 text-indigo-600" /> 智能图纸分析与扣减
@@ -118,13 +145,12 @@ const SmartDeductModal = ({
             </div>
             
             <div className="flex flex-col md:flex-row flex-1 overflow-y-auto md:overflow-hidden min-h-0 bg-slate-50/50">
-                {/* Left Panel */}
                 <div className="w-full md:w-1/2 border-b md:border-b-0 md:border-r border-slate-200 flex flex-col shrink-0 md:shrink md:overflow-y-auto min-h-0">
                     <div className="p-4 md:p-6 bg-white border-b border-slate-200 flex flex-col gap-3 shrink-0">
                         <label className="text-sm font-bold text-slate-800">1. 选择图像识别引擎</label>
                         <select value={aiProvider} onChange={e => setAiProvider(e.target.value)} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-400 focus:outline-none font-medium">
                             <option value="zhipu">智谱清言</option>
-                            <option value="qwen">通义千问</option>
+                            <option value="qwen">通义千问(高精度)</option>
                         </select>
                         <button onClick={runAiAnalysis} disabled={modalState.isLoading} className="w-full mt-2 bg-indigo-600 text-white rounded-lg py-2.5 text-sm font-bold hover:bg-indigo-700 transition-colors flex justify-center items-center disabled:opacity-50 shadow-sm shadow-indigo-200">
                             {modalState.isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin"/> : <ScanSearch className="w-4 h-4 mr-2"/>}
@@ -139,7 +165,6 @@ const SmartDeductModal = ({
                     </div>
                 </div>
 
-                {/* Right Panel */}
                 <div className="w-full md:w-1/2 flex flex-col bg-white relative shrink-0 md:shrink min-h-[350px] md:min-h-0">
                     <div className="p-4 md:p-6 pb-2 border-b border-slate-200 flex justify-between items-center shrink-0">
                         <p className="text-sm font-bold text-slate-800">3. 将要扣减的色号清单</p>
