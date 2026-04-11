@@ -1,38 +1,38 @@
 import { useState, useEffect, useCallback } from 'react';
 import { MARD_PALETTE } from '../constants/colors';
 
-// 🚀 新增：前端纯本地图片压缩黑科技 (利用 Canvas)
+// 🚀 黑科技 1：使用底层对象指针 URL.createObjectURL 替代极慢的 FileReader
 const compressImage = (file, maxWidth, quality = 0.7) => {
     return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        reader.onload = (event) => {
-            const img = new Image();
-            img.src = event.target.result;
-            img.onload = () => {
-                const canvas = document.createElement('canvas');
-                let width = img.width;
-                let height = img.height;
+        const objectUrl = URL.createObjectURL(file); // 瞬间生成本地指针，0毫秒延迟
+        const img = new Image();
+        img.onload = () => {
+            const canvas = document.createElement('canvas');
+            let width = img.width;
+            let height = img.height;
 
-                // 等比例缩小
-                if (width > maxWidth) {
-                    height = Math.round((height * maxWidth) / width);
-                    width = maxWidth;
-                }
+            // 等比例缩小
+            if (width > maxWidth) {
+                height = Math.round((height * maxWidth) / width);
+                width = maxWidth;
+            }
 
-                canvas.width = width;
-                canvas.height = height;
-                const ctx = canvas.getContext('2d');
-                ctx.drawImage(img, 0, 0, width, height);
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
 
-                // 强制转为 webp 格式以获得极其变态的压缩率
-                const dataUrl = canvas.toDataURL('image/webp', quality);
-                const base64Raw = dataUrl.split(',')[1];
-                resolve({ dataUrl, base64Raw, mimeType: 'image/webp' });
-            };
-            img.onerror = error => reject(error);
+            const dataUrl = canvas.toDataURL('image/webp', quality);
+            URL.revokeObjectURL(objectUrl); // 用完立刻销毁内存指针，极致环保
+            
+            const base64Raw = dataUrl.split(',')[1];
+            resolve({ dataUrl, base64Raw, mimeType: 'image/webp' });
         };
-        reader.onerror = error => reject(error);
+        img.onerror = error => {
+            URL.revokeObjectURL(objectUrl);
+            reject(error);
+        };
+        img.src = objectUrl;
     });
 };
 
@@ -67,25 +67,27 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
 
     // 核心逻辑：批量调用 AI 解析图片
     const analyzeImagesBatch = async (files, aiProvider, onProgress) => {
-        const results = [];
+        let completedCount = 0;
         
-        for (let i = 0; i < files.length; i++) {
-            const file = files[i];
-            onProgress({ current: i + 1, total: files.length, fileName: file.name, status: 'processing' });
-            
-            try {
-                // 🚀 核心优化 1：给大模型看的图 (压缩到 1200px 宽，兼顾看清文字与防请求超载报错)
-                const aiImage = await compressImage(file, 1200, 0.8);
-                
-                // 🚀 核心优化 2：存入数据库用于展示的图 (极限压缩到 300px 宽，仅仅十几 KB，保证秒开)
-                const dbThumbnail = await compressImage(file, 300, 0.6);
+        // 初始化进度条
+        onProgress({ current: 0, total: files.length, fileName: '多线程引擎已启动...', status: 'starting' });
 
+        // 🚀 黑科技 2 & 3：使用 Promise.all 并发所有的压缩任务和网络请求！
+        const processingPromises = files.map(async (file, index) => {
+            try {
+                // 并行执行两组压缩（AI图与缩略图）
+                const [aiImage, dbThumbnail] = await Promise.all([
+                    compressImage(file, 1200, 0.8),
+                    compressImage(file, 300, 0.6)
+                ]);
+
+                // 并行发射 API 请求
                 const response = await fetch('/api/analyze-image', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         mimeType: aiImage.mimeType,
-                        base64Raw: aiImage.base64Raw, // 发送压缩后的图片给大模型
+                        base64Raw: aiImage.base64Raw,
                         aiProvider
                     })
                 });
@@ -93,6 +95,8 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
                 if (!response.ok) throw new Error(`API 异常: ${response.status}`);
                 
                 const data = await response.json();
+                
+                // 解析 AI 返回的数据
                 let cleaned = (data.result || "[]").replace(/<\|.*?\|>/g, '');
                 const firstBrace = cleaned.indexOf('{');
                 const lastBrace = cleaned.lastIndexOf('}');
@@ -113,28 +117,55 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
                     }
                 });
 
-                results.push({
+                // 更新并发进度条
+                completedCount++;
+                onProgress({ 
+                    current: completedCount, 
+                    total: files.length, 
+                    fileName: `正在高速处理... (${completedCount}/${files.length})`, 
+                    status: 'processing' 
+                });
+
+                return {
                     id: crypto.randomUUID(),
                     name: file.name,
-                    image: dbThumbnail.dataUrl, // 🚀 存入数据库的是极小的缩略图
+                    image: dbThumbnail.dataUrl, // 存入数据库极小的缩略图
                     items: validItems,
-                    is_completed: false
-                });
+                    is_completed: false,
+                    _originalIndex: index // 记录初始顺序
+                };
 
             } catch (error) {
                 console.error(`Error analyzing ${file.name}:`, error);
-                onProgress({ current: i + 1, total: files.length, fileName: file.name, status: 'error', error: error.message });
-                results.push({
+                completedCount++;
+                onProgress({ 
+                    current: completedCount, 
+                    total: files.length, 
+                    fileName: `处理异常 (${completedCount}/${files.length})`, 
+                    status: 'error', 
+                    error: error.message 
+                });
+                
+                return {
                     id: crypto.randomUUID(),
                     name: file.name,
                     image: '', 
                     items: [],
                     is_completed: false,
-                    error: true
-                });
+                    error: true,
+                    _originalIndex: index // 记录初始顺序
+                };
             }
-        }
-        return results;
+        });
+
+        // 统一等待所有并发子任务跑完
+        const unorderedResults = await Promise.all(processingPromises);
+        
+        // 由于网络响应有快有慢，为了用户体验，我们强制按照原本选择图片的顺序把结果排好
+        unorderedResults.sort((a, b) => a._originalIndex - b._originalIndex);
+        unorderedResults.forEach(r => delete r._originalIndex);
+
+        return unorderedResults;
     };
 
     // 保存新订单
