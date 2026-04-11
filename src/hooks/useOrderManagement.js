@@ -1,17 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
 import { MARD_PALETTE } from '../constants/colors';
 
-// 🚀 黑科技 1：使用底层对象指针 URL.createObjectURL 替代极慢的 FileReader
 const compressImage = (file, maxWidth, quality = 0.7) => {
     return new Promise((resolve, reject) => {
-        const objectUrl = URL.createObjectURL(file); // 瞬间生成本地指针，0毫秒延迟
+        const objectUrl = URL.createObjectURL(file); 
         const img = new Image();
         img.onload = () => {
             const canvas = document.createElement('canvas');
             let width = img.width;
             let height = img.height;
 
-            // 等比例缩小
             if (width > maxWidth) {
                 height = Math.round((height * maxWidth) / width);
                 width = maxWidth;
@@ -23,7 +21,7 @@ const compressImage = (file, maxWidth, quality = 0.7) => {
             ctx.drawImage(img, 0, 0, width, height);
 
             const dataUrl = canvas.toDataURL('image/webp', quality);
-            URL.revokeObjectURL(objectUrl); // 用完立刻销毁内存指针，极致环保
+            URL.revokeObjectURL(objectUrl); 
             
             const base64Raw = dataUrl.split(',')[1];
             resolve({ dataUrl, base64Raw, mimeType: 'image/webp' });
@@ -40,7 +38,6 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
     const [orders, setOrders] = useState([]);
     const [isLoadingOrders, setIsLoadingOrders] = useState(false);
 
-    // 拉取订单数据
     const fetchOrders = useCallback(async () => {
         if (!supabase || !roomKey) return;
         setIsLoadingOrders(true);
@@ -65,23 +62,18 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
         fetchOrders();
     }, [fetchOrders]);
 
-    // 核心逻辑：批量调用 AI 解析图片
     const analyzeImagesBatch = async (files, aiProvider, onProgress) => {
         let completedCount = 0;
         
-        // 初始化进度条
         onProgress({ current: 0, total: files.length, fileName: '多线程引擎已启动...', status: 'starting' });
 
-        // 🚀 黑科技 2 & 3：使用 Promise.all 并发所有的压缩任务和网络请求！
         const processingPromises = files.map(async (file, index) => {
             try {
-                // 并行执行两组压缩（AI图与缩略图）
                 const [aiImage, dbThumbnail] = await Promise.all([
                     compressImage(file, 1200, 0.8),
                     compressImage(file, 300, 0.6)
                 ]);
 
-                // 并行发射 API 请求
                 const response = await fetch('/api/analyze-image', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -96,7 +88,6 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
                 
                 const data = await response.json();
                 
-                // 解析 AI 返回的数据
                 let cleaned = (data.result || "[]").replace(/<\|.*?\|>/g, '');
                 const firstBrace = cleaned.indexOf('{');
                 const lastBrace = cleaned.lastIndexOf('}');
@@ -117,7 +108,6 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
                     }
                 });
 
-                // 更新并发进度条
                 completedCount++;
                 onProgress({ 
                     current: completedCount, 
@@ -129,10 +119,10 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
                 return {
                     id: crypto.randomUUID(),
                     name: file.name,
-                    image: dbThumbnail.dataUrl, // 存入数据库极小的缩略图
+                    image: dbThumbnail.dataUrl, 
                     items: validItems,
                     is_completed: false,
-                    _originalIndex: index // 记录初始顺序
+                    _originalIndex: index 
                 };
 
             } catch (error) {
@@ -153,22 +143,18 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
                     items: [],
                     is_completed: false,
                     error: true,
-                    _originalIndex: index // 记录初始顺序
+                    _originalIndex: index 
                 };
             }
         });
 
-        // 统一等待所有并发子任务跑完
         const unorderedResults = await Promise.all(processingPromises);
-        
-        // 由于网络响应有快有慢，为了用户体验，我们强制按照原本选择图片的顺序把结果排好
         unorderedResults.sort((a, b) => a._originalIndex - b._originalIndex);
         unorderedResults.forEach(r => delete r._originalIndex);
 
         return unorderedResults;
     };
 
-    // 保存新订单
     const createOrder = async (customerName, subTasks) => {
         if (!supabase || !roomKey) return;
         
@@ -185,6 +171,7 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
             room_key: roomKey,
             customer_name: customerName,
             status: 'pending',
+            revenue: 0, // 初始收益为 0
             total_items: totalItems,
             sub_tasks: subTasks
         };
@@ -219,6 +206,26 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
         }
     };
 
+    // 🚀 新增：更新订单收益
+    const updateOrderRevenue = async (orderId, revenue) => {
+        try {
+            const numRevenue = Number(revenue) || 0;
+            const { error } = await supabase
+                .from('perler_orders')
+                .update({ revenue: numRevenue, updated_at: new Date().toISOString() })
+                .eq('id', orderId);
+            if (error) throw error;
+            
+            setOrders(prev => prev.map(o => o.id === orderId ? { ...o, revenue: numRevenue } : o));
+            showToast("💰 收益保存成功！");
+            return true;
+        } catch (err) {
+            console.error(err);
+            showToast("⚠️ 保存收益失败");
+            return false;
+        }
+    };
+
     const deleteOrder = async (orderId) => {
         try {
             const { error } = await supabase.from('perler_orders').delete().eq('id', orderId);
@@ -233,6 +240,6 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
     }
 
     return {
-        orders, isLoadingOrders, fetchOrders, analyzeImagesBatch, createOrder, updateOrderTasks, deleteOrder
+        orders, isLoadingOrders, fetchOrders, analyzeImagesBatch, createOrder, updateOrderTasks, deleteOrder, updateOrderRevenue
     };
 };

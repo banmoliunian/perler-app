@@ -11,14 +11,17 @@ const OrderDetailModal = ({
     updateOrderTasks,
     deleteOrder,
     setDialog,
-    showToast
+    showToast,
+    updateOrderRevenue // 🚀 接收收益保存方法
 }) => {
-    // 🚀 优化1：记录正在处理扣减的图纸 ID，防止弹窗消失后的空窗期连点
     const [processingTasks, setProcessingTasks] = useState(new Set());
+    
+    // 🚀 新增：收益状态管理
+    const [revenueInput, setRevenueInput] = useState(order?.revenue || '');
+    const [isSavingRevenue, setIsSavingRevenue] = useState(false);
 
     if (!order) return null;
 
-    // 核算目前【还未拼完】的所有图纸所需豆子，并追踪来源
     const remainingNeeds = {};
     order.sub_tasks.forEach((task, idx) => {
         if (!task.is_completed) {
@@ -32,7 +35,6 @@ const OrderDetailModal = ({
         }
     });
 
-    // 转换成数组，展示【所有】色号，缺货的排在最前面
     const needList = Object.entries(remainingNeeds).map(([id, data]) => {
         const currentStock = inventory[id] || 0;
         return {
@@ -47,14 +49,12 @@ const OrderDetailModal = ({
     const isMissingStock = needList.some(item => item.diff < 0);
 
     const handleCompleteTask = (task) => {
-        // 防御性编程：如果当前图纸正在处理中，直接拦截
         if (processingTasks.has(task.id)) return;
 
         if (task.items.length === 0) {
             return markTaskCompleted(task.id); 
         }
 
-        // 🚀 优化2：扣减前进行强力的库存充足性校验
         const insufficientColors = [];
         task.items.forEach(item => {
             const currentStock = inventory[item.id] || 0;
@@ -63,7 +63,6 @@ const OrderDetailModal = ({
             }
         });
 
-        // 如果有任何一个颜色不够，直接阻断并弹出警告！
         if (insufficientColors.length > 0) {
             setDialog({
                 message: `⚠️ 库存不足，无法完成扣减！\n\n缺少以下原料：\n${insufficientColors.join('\n')}\n\n请先去“库存大厅”补充存货后再执行此操作。`,
@@ -71,18 +70,16 @@ const OrderDetailModal = ({
                     {
                         text: '我知道了',
                         className: 'px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold hover:bg-indigo-700 transition-colors',
-                        onClick: () => setDialog(null) // 纯粹的阻断提示，点击关闭弹窗
+                        onClick: () => setDialog(null) 
                     }
                 ]
             });
             return;
         }
 
-        // 库存校验通过，执行常规的扣减确认
         setDialog({
             message: `确认拼完了【${task.name}】吗？\n系统将自动从库存中扣除该图所需的 ${task.items.reduce((sum, i) => sum + i.count, 0)} 颗豆子。`,
             onConfirm: async () => {
-                // 🚀 优化1：弹窗点确认后，立刻给这张图纸的按钮上锁
                 setProcessingTasks(prev => new Set(prev).add(task.id));
 
                 try {
@@ -108,10 +105,8 @@ const OrderDetailModal = ({
                     showToast(`🎉 成功扣减 ${totalDeducted} 颗豆子！`);
                     setDialog(null);
                     
-                    // 标记完成，触发外层数据更新
                     await markTaskCompleted(task.id);
                 } finally {
-                    // 🚀 优化1：无论成功失败，数据同步完毕后释放锁
                     setProcessingTasks(prev => {
                         const newSet = new Set(prev);
                         newSet.delete(task.id);
@@ -140,6 +135,13 @@ const OrderDetailModal = ({
         });
     }
 
+    // 🚀 保存收益的防抖处理
+    const handleSaveRevenue = async () => {
+        setIsSavingRevenue(true);
+        await updateOrderRevenue(order.id, revenueInput);
+        setIsSavingRevenue(false);
+    };
+
     return (
         <div className="fixed inset-0 z-[1000] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 md:p-6 animate-in fade-in duration-200">
             <div className="bg-white w-full max-w-5xl max-h-[90vh] md:max-h-[95vh] rounded-2xl overflow-hidden shadow-2xl flex flex-col">
@@ -162,72 +164,106 @@ const OrderDetailModal = ({
 
                 <div className="flex flex-col lg:flex-row flex-1 overflow-y-auto lg:overflow-hidden min-h-0">
                     
-                    {/* 左侧：剩余料单盘点 */}
+                    {/* 左侧区域：如果在进行中则显示缺货预警，如果完结则显示收益记账 */}
                     <div className="w-full lg:w-[40%] border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col shrink-0 lg:shrink lg:min-h-0 bg-white">
-                        <div className="p-4 bg-indigo-50/50 border-b border-slate-100 shrink-0">
-                            <h4 className="font-bold text-slate-800 flex items-center">
-                                📊 剩余用料盘点表
-                            </h4>
-                            <p className="text-xs text-slate-500 mt-1">仅统计未完成图纸的需求，实时比对当前库存</p>
-                        </div>
+                        {order.status === 'completed' ? (
+                            // 🚀 全新的完结专属页面 (收益录入台)
+                            <div className="h-full flex flex-col items-center justify-center p-4 md:p-6 bg-emerald-50/40">
+                                <div className="bg-white p-5 md:p-8 rounded-3xl shadow-sm border border-emerald-100 flex flex-col items-center text-center w-full max-w-sm">
+                                    <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mb-4">
+                                        <CheckCircle2 className="w-8 h-8 text-emerald-500" />
+                                    </div>
+                                    <h3 className="text-xl font-black text-slate-800 mb-1">订单已完结</h3>
+                                    <p className="text-sm text-slate-500 mb-6">所有图纸均已拼完并扣件</p>
 
-                        <div className="flex-1 overflow-visible lg:overflow-y-auto p-4 scrollbar-thin">
-                            {order.status === 'completed' ? (
-                                <div className="h-40 lg:h-full flex flex-col items-center justify-center text-slate-400">
-                                    <CheckCircle2 className="w-12 h-12 mb-2 text-green-400" />
-                                    <p>订单已全部完结，无需备料</p>
+                                    <div className="w-full bg-slate-50 p-4 md:p-5 rounded-2xl border border-slate-100">
+                                        <label className="text-xs font-bold text-slate-500 block mb-2.5 text-left">本单总收益 (元)</label>
+                                        <div className="flex flex-col sm:flex-row gap-2">
+                                            <div className="relative flex-1">
+                                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-black">¥</span>
+                                                <input
+                                                    type="number"
+                                                    value={revenueInput}
+                                                    onChange={e => setRevenueInput(e.target.value)}
+                                                    className="w-full pl-7 pr-3 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-400 font-black text-emerald-700 outline-none transition-shadow text-base"
+                                                    placeholder="0.00"
+                                                />
+                                            </div>
+                                            <button
+                                                onClick={handleSaveRevenue}
+                                                disabled={isSavingRevenue || Number(revenueInput) === (order.revenue || 0)}
+                                                className="bg-emerald-500 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center text-sm shrink-0 shadow-sm"
+                                            >
+                                                {isSavingRevenue ? <Loader2 className="w-4 h-4 animate-spin"/> : '保存记录'}
+                                            </button>
+                                        </div>
+                                    </div>
                                 </div>
-                            ) : needList.length === 0 ? (
-                                <div className="text-center text-slate-400 py-8">没有提取到需要颜色的数据</div>
-                            ) : (
-                                <div className="space-y-2">
-                                    {isMissingStock && (
-                                        <div className="bg-red-50 text-red-700 p-3 rounded-xl text-sm font-medium flex items-start mb-4 border border-red-100">
-                                            <AlertCircle className="w-4 h-4 mr-2 mt-0.5 shrink-0" />
-                                            注意：红色高亮的色号库存不足以完成剩余订单，请及时补货！
+                            </div>
+                        ) : (
+                            // 未完结时：依然显示盘点表
+                            <>
+                                <div className="p-4 bg-indigo-50/50 border-b border-slate-100 shrink-0">
+                                    <h4 className="font-bold text-slate-800 flex items-center">
+                                        📊 剩余用料盘点表
+                                    </h4>
+                                    <p className="text-xs text-slate-500 mt-1">仅统计未完成图纸的需求，实时比对当前库存</p>
+                                </div>
+
+                                <div className="flex-1 overflow-visible lg:overflow-y-auto p-4 scrollbar-thin">
+                                    {needList.length === 0 ? (
+                                        <div className="text-center text-slate-400 py-8">没有提取到需要颜色的数据</div>
+                                    ) : (
+                                        <div className="space-y-2">
+                                            {isMissingStock && (
+                                                <div className="bg-red-50 text-red-700 p-3 rounded-xl text-sm font-medium flex items-start mb-4 border border-red-100">
+                                                    <AlertCircle className="w-4 h-4 mr-2 mt-0.5 shrink-0" />
+                                                    注意：红色高亮的色号库存不足以完成剩余订单，请及时补货！
+                                                </div>
+                                            )}
+
+                                            <div className="grid grid-cols-4 gap-2 text-xs font-bold text-slate-500 mb-2 px-2">
+                                                <div className="col-span-1">色号</div>
+                                                <div className="text-center">需使用</div>
+                                                <div className="text-center">当前库存</div>
+                                                <div className="text-right">差值</div>
+                                            </div>
+                                            
+                                            {needList.map(item => {
+                                                const color = MARD_PALETTE.find(c => c.id === item.id);
+                                                const isShort = item.diff < 0; 
+                                                return (
+                                                    <div key={item.id} className={`flex flex-col p-2 rounded-xl border transition-colors ${isShort ? 'bg-red-50/40 border-red-200' : 'bg-slate-50 border-slate-200'}`}>
+                                                        <div className="grid grid-cols-4 gap-2 items-center">
+                                                            <div className="col-span-1 flex items-center gap-2 font-bold text-sm">
+                                                                <div className="w-4 h-4 rounded-full border border-slate-300 shrink-0" style={{backgroundColor: color ? `rgb(${color.rgb.join(',')})` : '#eee'}} />
+                                                                <span className={isShort ? 'text-red-700' : 'text-slate-700'}>{item.id}</span>
+                                                            </div>
+                                                            <div className="text-center font-bold text-slate-700 text-sm">{item.needed}</div>
+                                                            <div className="text-center font-bold text-slate-500 text-sm">{item.stock}</div>
+                                                            <div className={`text-right font-black text-sm ${isShort ? 'text-red-600' : 'text-green-600'}`}>
+                                                                {isShort ? item.diff : `+${item.diff}`}
+                                                            </div>
+                                                        </div>
+
+                                                        {isShort && (
+                                                            <div className="mt-2 pt-2 border-t border-red-100 flex flex-wrap items-center gap-1.5">
+                                                                <span className="text-[10px] text-red-400 font-bold mr-1">缺货分布:</span>
+                                                                {item.sources.map((src, i) => (
+                                                                    <span key={i} className="text-[10px] font-medium bg-white text-red-600 px-1.5 py-0.5 rounded border border-red-100 shadow-sm">
+                                                                        图 {src.taskIdx} <span className="opacity-70">({src.count}颗)</span>
+                                                                    </span>
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
                                         </div>
                                     )}
-
-                                    <div className="grid grid-cols-4 gap-2 text-xs font-bold text-slate-500 mb-2 px-2">
-                                        <div className="col-span-1">色号</div>
-                                        <div className="text-center">需使用</div>
-                                        <div className="text-center">当前库存</div>
-                                        <div className="text-right">差值</div>
-                                    </div>
-                                    
-                                    {needList.map(item => {
-                                        const color = MARD_PALETTE.find(c => c.id === item.id);
-                                        const isShort = item.diff < 0; 
-                                        return (
-                                            <div key={item.id} className={`flex flex-col p-2 rounded-xl border transition-colors ${isShort ? 'bg-red-50/40 border-red-200' : 'bg-slate-50 border-slate-200'}`}>
-                                                <div className="grid grid-cols-4 gap-2 items-center">
-                                                    <div className="col-span-1 flex items-center gap-2 font-bold text-sm">
-                                                        <div className="w-4 h-4 rounded-full border border-slate-300 shrink-0" style={{backgroundColor: color ? `rgb(${color.rgb.join(',')})` : '#eee'}} />
-                                                        <span className={isShort ? 'text-red-700' : 'text-slate-700'}>{item.id}</span>
-                                                    </div>
-                                                    <div className="text-center font-bold text-slate-700 text-sm">{item.needed}</div>
-                                                    <div className="text-center font-bold text-slate-500 text-sm">{item.stock}</div>
-                                                    <div className={`text-right font-black text-sm ${isShort ? 'text-red-600' : 'text-green-600'}`}>
-                                                        {isShort ? item.diff : `+${item.diff}`}
-                                                    </div>
-                                                </div>
-
-                                                {isShort && (
-                                                    <div className="mt-2 pt-2 border-t border-red-100 flex flex-wrap items-center gap-1.5">
-                                                        <span className="text-[10px] text-red-400 font-bold mr-1">缺货分布:</span>
-                                                        {item.sources.map((src, i) => (
-                                                            <span key={i} className="text-[10px] font-medium bg-white text-red-600 px-1.5 py-0.5 rounded border border-red-100 shadow-sm">
-                                                                图 {src.taskIdx} <span className="opacity-70">({src.count}颗)</span>
-                                                            </span>
-                                                        ))}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        );
-                                    })}
                                 </div>
-                            )}
-                        </div>
+                            </>
+                        )}
                     </div>
 
                     {/* 右侧：子任务图纸进度 */}
@@ -238,7 +274,6 @@ const OrderDetailModal = ({
                         
                         <div className="flex-1 overflow-visible lg:overflow-y-auto p-4 md:p-6 grid grid-cols-1 sm:grid-cols-2 gap-4 scrollbar-thin">
                             {order.sub_tasks.map((task, idx) => {
-                                // 检查当前任务是否正在处理中
                                 const isProcessing = processingTasks.has(task.id);
 
                                 return (
@@ -272,7 +307,6 @@ const OrderDetailModal = ({
                                                         disabled={isProcessing}
                                                         className="w-full py-2 bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white rounded-lg text-sm font-bold transition-colors border border-indigo-100 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
                                                     >
-                                                        {/* 🚀 优化1：处理中时按钮变灰，展示 Loading */}
                                                         {isProcessing ? (
                                                             <><Loader2 className="w-4 h-4 mr-2 animate-spin"/> 扣减中...</>
                                                         ) : (

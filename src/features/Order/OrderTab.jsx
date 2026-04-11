@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { ClipboardList, Plus, Loader2, X, ChevronRight, PackageCheck, Trash2, ChevronDown, ChevronUp, ImageIcon } from 'lucide-react';
+import { ClipboardList, Plus, Loader2, X, ChevronRight, PackageCheck, Trash2, ChevronDown, ChevronUp, ImageIcon, Wallet } from 'lucide-react';
 import { useOrderManagement } from '../../hooks/useOrderManagement';
 import OrderDetailModal from './OrderDetailModal';
 import { MARD_PALETTE } from '../../constants/colors';
 
 const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventoryAction, showToast, setDialog }) => {
-    const { orders, isLoadingOrders, analyzeImagesBatch, createOrder, updateOrderTasks, deleteOrder } = useOrderManagement(supabase, roomKey, showToast);
+    const { orders, isLoadingOrders, analyzeImagesBatch, createOrder, updateOrderTasks, deleteOrder, updateOrderRevenue } = useOrderManagement(supabase, roomKey, showToast);
     
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [selectedOrder, setSelectedOrder] = useState(null); 
@@ -18,6 +18,9 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
     
     const [isCreatingOrder, setIsCreatingOrder] = useState(false);
     const [expandedTaskIds, setExpandedTaskIds] = useState([]);
+
+    // 🚀 计算总收益 (仅统计已完结的订单)
+    const totalRevenue = orders.filter(o => o.status === 'completed').reduce((sum, order) => sum + (Number(order.revenue) || 0), 0);
 
     const handleFilesSelect = async (e) => {
         const files = Array.from(e.target.files);
@@ -104,8 +107,8 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
 
     return (
         <div className="space-y-6 animate-in fade-in duration-300">
-            {/* 顶部区域 (已移除临时清洗按钮) */}
-            <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between md:items-center gap-4">
+            {/* 🚀 顶部区域：加入了收益汇总面板 */}
+            <div className="bg-white p-5 md:p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 md:gap-6">
                 <div>
                     <h2 className="text-xl font-bold text-slate-900 flex items-center flex-wrap gap-2">
                         <ClipboardList className="w-6 h-6 text-indigo-500 shrink-0" /> 
@@ -113,12 +116,24 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                     </h2>
                     <p className="text-sm text-slate-500 mt-1">批量解析图纸汇总用料，智能跟踪进度并自动扣减库存</p>
                 </div>
-                <button 
-                    onClick={() => setIsCreateModalOpen(true)}
-                    className="bg-indigo-600 text-white px-5 py-2.5 rounded-xl font-bold flex items-center justify-center hover:bg-indigo-700 shadow-md transition-colors shrink-0"
-                >
-                    <Plus className="w-5 h-5 mr-1" /> 新建接单记录
-                </button>
+                
+                <div className="flex flex-row items-center gap-3 w-full md:w-auto">
+                    {/* 收益看板 */}
+                    <div className="flex-1 md:flex-none bg-emerald-50 border border-emerald-100 p-2 md:p-2.5 rounded-xl flex items-center gap-2.5 md:gap-3 min-w-[140px]">
+                        <div className="bg-emerald-100 p-1.5 rounded-lg shrink-0"><Wallet className="w-5 h-5 text-emerald-600"/></div>
+                        <div className="min-w-0 flex-1">
+                            <p className="text-[10px] md:text-xs text-emerald-600 font-bold">累计总收益</p>
+                            <p className="text-base md:text-lg font-black text-emerald-700 truncate">¥ {totalRevenue.toFixed(2)}</p>
+                        </div>
+                    </div>
+                    {/* 建单按钮 */}
+                    <button 
+                        onClick={() => setIsCreateModalOpen(true)}
+                        className="bg-indigo-600 text-white px-4 md:px-5 py-3 md:py-2.5 rounded-xl font-bold flex items-center justify-center hover:bg-indigo-700 shadow-md transition-colors shrink-0"
+                    >
+                        <Plus className="w-5 h-5 mr-1" /> <span className="hidden md:inline">新建接单记录</span><span className="md:hidden">新建</span>
+                    </button>
+                </div>
             </div>
 
             {/* 订单列表展示区 */}
@@ -144,8 +159,12 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                             >
                                 <div className="flex justify-between items-start mb-3">
                                     <h3 className="font-bold text-lg text-slate-800 line-clamp-1 pr-2">{order.customer_name}</h3>
+                                    {/* 🚀 卡片列表展示本单收益 */}
                                     {order.status === 'completed' ? (
-                                        <span className="shrink-0 px-2 py-0.5 bg-green-100 text-green-700 text-[10px] rounded font-bold">已完结</span>
+                                        <div className="flex flex-col items-end shrink-0 gap-1">
+                                            <span className="px-2 py-0.5 bg-green-100 text-green-700 text-[10px] rounded font-bold">已完结</span>
+                                            {order.revenue > 0 && <span className="text-xs font-black text-emerald-600">¥ {order.revenue}</span>}
+                                        </div>
                                     ) : (
                                         <span className="shrink-0 px-2 py-0.5 bg-amber-100 text-amber-700 text-[10px] rounded font-bold">进行中</span>
                                     )}
@@ -227,7 +246,6 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                                             return (
                                                 <div key={task.id} className={`bg-white border rounded-xl shadow-sm flex flex-col overflow-hidden transition-all ${task.error ? 'border-red-300' : (isExpanded ? 'border-indigo-300 ring-1 ring-indigo-100' : 'border-slate-200 hover:border-indigo-200')}`}>
                                                     
-                                                    {/* 卡片头部 (点击展开/收缩) */}
                                                     <div 
                                                         onClick={() => toggleTaskExpand(task.id)}
                                                         className="p-3 flex items-center justify-between cursor-pointer hover:bg-slate-50 transition-colors"
@@ -264,7 +282,6 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                                                         </div>
                                                     </div>
 
-                                                    {/* 展开内容区 (网格自适应) */}
                                                     {isExpanded && (
                                                         <div className="border-t border-slate-200 bg-slate-50/50 p-3 md:p-4">
                                                             {task.error && <div className="text-xs text-red-500 font-bold mb-3 bg-red-50 p-2 rounded border border-red-100">⚠️ AI 解析失败，请手动添加色号</div>}
@@ -341,6 +358,7 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                     deleteOrder={deleteOrder}
                     showToast={showToast}
                     setDialog={setDialog}
+                    updateOrderRevenue={updateOrderRevenue} // 🚀 传递收益保存方法给弹窗
                 />
             )}
         </div>
