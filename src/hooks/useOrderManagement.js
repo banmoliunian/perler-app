@@ -1,6 +1,41 @@
 import { useState, useEffect, useCallback } from 'react';
 import { MARD_PALETTE } from '../constants/colors';
 
+// 🚀 新增：前端纯本地图片压缩黑科技 (利用 Canvas)
+const compressImage = (file, maxWidth, quality = 0.7) => {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = (event) => {
+            const img = new Image();
+            img.src = event.target.result;
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                let width = img.width;
+                let height = img.height;
+
+                // 等比例缩小
+                if (width > maxWidth) {
+                    height = Math.round((height * maxWidth) / width);
+                    width = maxWidth;
+                }
+
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, width, height);
+
+                // 强制转为 webp 格式以获得极其变态的压缩率
+                const dataUrl = canvas.toDataURL('image/webp', quality);
+                const base64Raw = dataUrl.split(',')[1];
+                resolve({ dataUrl, base64Raw, mimeType: 'image/webp' });
+            };
+            img.onerror = error => reject(error);
+        };
+        reader.onerror = error => reject(error);
+    });
+};
+
 export const useOrderManagement = (supabase, roomKey, showToast) => {
     const [orders, setOrders] = useState([]);
     const [isLoadingOrders, setIsLoadingOrders] = useState(false);
@@ -39,19 +74,18 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
             onProgress({ current: i + 1, total: files.length, fileName: file.name, status: 'processing' });
             
             try {
-                const base64Data = await new Promise((resolve, reject) => {
-                    const reader = new FileReader();
-                    reader.onload = (e) => resolve({ mimeType: file.type, base64Raw: e.target.result.split(',')[1], fullDataUrl: e.target.result });
-                    reader.onerror = reject;
-                    reader.readAsDataURL(file);
-                });
+                // 🚀 核心优化 1：给大模型看的图 (压缩到 1200px 宽，兼顾看清文字与防请求超载报错)
+                const aiImage = await compressImage(file, 1200, 0.8);
+                
+                // 🚀 核心优化 2：存入数据库用于展示的图 (极限压缩到 300px 宽，仅仅十几 KB，保证秒开)
+                const dbThumbnail = await compressImage(file, 300, 0.6);
 
                 const response = await fetch('/api/analyze-image', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        mimeType: base64Data.mimeType,
-                        base64Raw: base64Data.base64Raw,
+                        mimeType: aiImage.mimeType,
+                        base64Raw: aiImage.base64Raw, // 发送压缩后的图片给大模型
                         aiProvider
                     })
                 });
@@ -80,9 +114,9 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
                 });
 
                 results.push({
-                    id: crypto.randomUUID(), // 给每个子图纸一个唯一ID
+                    id: crypto.randomUUID(),
                     name: file.name,
-                    image: base64Data.fullDataUrl,
+                    image: dbThumbnail.dataUrl, // 🚀 存入数据库的是极小的缩略图
                     items: validItems,
                     is_completed: false
                 });
@@ -137,7 +171,6 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
         }
     };
 
-    // 🚀 新增：更新订单进度 (扣料后调用)
     const updateOrderTasks = async (orderId, newSubTasks, newStatus = 'pending') => {
         try {
             const { error } = await supabase
@@ -155,7 +188,6 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
         }
     };
 
-    // 🚀 新增：删除订单
     const deleteOrder = async (orderId) => {
         try {
             const { error } = await supabase.from('perler_orders').delete().eq('id', orderId);
