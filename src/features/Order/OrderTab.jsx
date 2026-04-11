@@ -19,83 +19,6 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
     const [isCreatingOrder, setIsCreatingOrder] = useState(false);
     const [expandedTaskIds, setExpandedTaskIds] = useState([]);
 
-    // =========================================================================
-    // 🚀 方案一：历史“肥胖”数据清洗脚本 (洗完数据后可安全删除此段代码)
-    // =========================================================================
-    const [isMigrating, setIsMigrating] = useState(false);
-    
-    const runLegacyDataMigration = async () => {
-        if (!window.confirm("确定要深度清洗历史订单数据吗？\n⚠️ 这一次我们将采取更严格的扫描模式，只要图片超过 50KB 就会被强制压缩！\n(请在电脑端运行)")) return;
-        setIsMigrating(true);
-        let successCount = 0;
-
-        try {
-            // 极速压缩器：放宽条件，专治漏网之鱼
-            const compressBase64 = (dataUrl) => {
-                return new Promise((resolve) => {
-                    // 只要大于 50KB (约 50000 字符) 统统抓来压缩
-                    if (!dataUrl || !dataUrl.startsWith('data:image') || dataUrl.length < 50000) {
-                        return resolve(dataUrl);
-                    }
-                    const img = new Image();
-                    img.onload = () => {
-                        const canvas = document.createElement('canvas');
-                        let width = img.width;
-                        let height = img.height;
-                        // 强制缩放到 300px 宽度以内
-                        if (width > 300) { 
-                            height = Math.round((height * 300) / width); 
-                            width = 300; 
-                        }
-                        canvas.width = width; 
-                        canvas.height = height;
-                        const ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0, width, height);
-                        // 转为 webp 极限压缩
-                        resolve(canvas.toDataURL('image/webp', 0.6));
-                    };
-                    img.onerror = () => resolve(dataUrl);
-                    img.src = dataUrl;
-                });
-            };
-
-            // 遍历所有订单
-            for (let i = 0; i < orders.length; i++) {
-                const order = orders[i];
-                let needsUpdate = false;
-                const newTasks = [];
-
-                if (!order.sub_tasks) continue;
-
-                // 挨个检查订单里的每一张图纸
-                for (const task of order.sub_tasks) {
-                    // 如果单张图片大于 50000 字符，就执行压缩
-                    if (task.image && task.image.length > 50000) {
-                        const compressedImage = await compressBase64(task.image);
-                        newTasks.push({ ...task, image: compressedImage });
-                        needsUpdate = true; // 标记这单被改过了
-                    } else {
-                        newTasks.push(task); // 没超标的直接放行
-                    }
-                }
-
-                // 只要这个订单里有任意一张图被压缩了，就整体更新回数据库
-                if (needsUpdate) {
-                    await supabase.from('perler_orders').update({ sub_tasks: newTasks }).eq('id', order.id);
-                    successCount++;
-                }
-            }
-            showToast(`🎉 深度清洗完毕！共为 ${successCount} 个订单成功瘦身。`);
-            setTimeout(() => window.location.reload(), 1500); 
-        } catch (error) {
-            console.error(error);
-            showToast("⚠️ 清洗过程出错，请检查网络");
-        } finally {
-            setIsMigrating(false);
-        }
-    };
-    // =========================================================================
-
     const handleFilesSelect = async (e) => {
         const files = Array.from(e.target.files);
         if (files.length === 0) return;
@@ -181,20 +104,12 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
 
     return (
         <div className="space-y-6 animate-in fade-in duration-300">
-            {/* 顶部区域 */}
+            {/* 顶部区域 (已移除临时清洗按钮) */}
             <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between md:items-center gap-4">
                 <div>
                     <h2 className="text-xl font-bold text-slate-900 flex items-center flex-wrap gap-2">
                         <ClipboardList className="w-6 h-6 text-indigo-500 shrink-0" /> 
                         接单与算料
-                        {/* 🚀 洗数据临时按钮 */}
-                        <button 
-                            onClick={runLegacyDataMigration} 
-                            disabled={isMigrating}
-                            className="ml-2 text-[10px] md:text-xs bg-red-50 text-red-600 px-3 py-1 rounded-full font-bold hover:bg-red-100 transition-colors disabled:opacity-50 border border-red-200"
-                        >
-                            {isMigrating ? '🔄 正在疯狂压缩中...' : '🧹 清洗历史肥胖订单'}
-                        </button>
                     </h2>
                     <p className="text-sm text-slate-500 mt-1">批量解析图纸汇总用料，智能跟踪进度并自动扣减库存</p>
                 </div>
