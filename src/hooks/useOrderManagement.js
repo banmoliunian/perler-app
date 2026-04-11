@@ -37,7 +37,33 @@ const compressImage = (file, maxWidth, quality = 0.7) => {
 export const useOrderManagement = (supabase, roomKey, showToast) => {
     const [orders, setOrders] = useState([]);
     const [isLoadingOrders, setIsLoadingOrders] = useState(false);
+    
+    // 🚀 新增：管理当前的分类 Tab ('pending' | 'completed')
+    const [activeTab, setActiveTab] = useState('pending');
+    
+    // 🚀 新增：专门存放独立计算出的全局总收益
+    const [globalRevenue, setGlobalRevenue] = useState(0);
 
+    // 独立轻量级查询：只查金额那一列，绝不会卡顿
+    const fetchGlobalRevenue = useCallback(async () => {
+        if (!supabase || !roomKey) return;
+        try {
+            const { data, error } = await supabase
+                .from('perler_orders')
+                .select('revenue')
+                .eq('room_key', roomKey)
+                .eq('status', 'completed');
+                
+            if (!error && data) {
+                const total = data.reduce((sum, o) => sum + (Number(o.revenue) || 0), 0);
+                setGlobalRevenue(total);
+            }
+        } catch (error) {
+            console.error("Fetch revenue failed:", error);
+        }
+    }, [supabase, roomKey]);
+
+    // 核心改造：严格根据 activeTab 查询数据
     const fetchOrders = useCallback(async () => {
         if (!supabase || !roomKey) return;
         setIsLoadingOrders(true);
@@ -46,6 +72,7 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
                 .from('perler_orders')
                 .select('*')
                 .eq('room_key', roomKey)
+                .eq('status', activeTab) // 🚀 过滤条件：只拿进行中/已完成的
                 .order('created_at', { ascending: false });
 
             if (error) throw error;
@@ -56,11 +83,17 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
         } finally {
             setIsLoadingOrders(false);
         }
-    }, [supabase, roomKey, showToast]);
+    }, [supabase, roomKey, showToast, activeTab]); // 依赖中加入 activeTab
 
+    // Tab 切换时自动重新拉取数据
     useEffect(() => {
         fetchOrders();
     }, [fetchOrders]);
+
+    // 页面加载时拉取一次全局收益
+    useEffect(() => {
+        fetchGlobalRevenue();
+    }, [fetchGlobalRevenue]);
 
     const analyzeImagesBatch = async (files, aiProvider, onProgress) => {
         let completedCount = 0;
@@ -171,7 +204,7 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
             room_key: roomKey,
             customer_name: customerName,
             status: 'pending',
-            revenue: 0, // 初始收益为 0
+            revenue: 0,
             total_items: totalItems,
             sub_tasks: subTasks
         };
@@ -179,7 +212,12 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
         try {
             const { data, error } = await supabase.from('perler_orders').insert([newOrder]).select();
             if (error) throw error;
-            setOrders(prev => [data[0], ...prev]);
+            
+            // 🚀 如果当前正好在看“进行中”，就插入到最前面；如果正在看“已完结”，后台静默创建即可
+            if (activeTab === 'pending') {
+                setOrders(prev => [data[0], ...prev]);
+            }
+            
             showToast("✅ 订单创建成功！");
             return true;
         } catch (error) {
@@ -197,7 +235,14 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
                 .eq('id', orderId);
             if (error) throw error;
             
-            setOrders(prev => prev.map(o => o.id === orderId ? { ...o, sub_tasks: newSubTasks, status: newStatus } : o));
+            // 🚀 核心优化：如果订单状态发生越界（比如从进行中变成了已完结）
+            // 将其从当前的 Tab 列表中自动剔除，实现完美流转！
+            if (newStatus !== activeTab) {
+                setOrders(prev => prev.filter(o => o.id !== orderId));
+            } else {
+                setOrders(prev => prev.map(o => o.id === orderId ? { ...o, sub_tasks: newSubTasks, status: newStatus } : o));
+            }
+            
             return true;
         } catch (err) {
             console.error(err);
@@ -206,7 +251,6 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
         }
     };
 
-    // 🚀 新增：更新订单收益
     const updateOrderRevenue = async (orderId, revenue) => {
         try {
             const numRevenue = Number(revenue) || 0;
@@ -218,6 +262,9 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
             
             setOrders(prev => prev.map(o => o.id === orderId ? { ...o, revenue: numRevenue } : o));
             showToast("💰 收益保存成功！");
+            
+            // 🚀 保存完刷新一下总金库
+            fetchGlobalRevenue();
             return true;
         } catch (err) {
             console.error(err);
@@ -232,6 +279,10 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
             if(error) throw error;
             setOrders(prev => prev.filter(o => o.id !== orderId));
             showToast("🗑️ 订单已删除");
+            
+            // 如果删除的是完结的单子，刷新一下总金库避免对不齐
+            if (activeTab === 'completed') fetchGlobalRevenue();
+            
             return true;
         } catch(err) {
             showToast("⚠️ 删除失败");
@@ -240,6 +291,7 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
     }
 
     return {
-        orders, isLoadingOrders, fetchOrders, analyzeImagesBatch, createOrder, updateOrderTasks, deleteOrder, updateOrderRevenue
+        orders, isLoadingOrders, fetchOrders, analyzeImagesBatch, createOrder, updateOrderTasks, deleteOrder, updateOrderRevenue,
+        activeTab, setActiveTab, globalRevenue // 🚀 暴露出这三个新变量给前端用
     };
 };
