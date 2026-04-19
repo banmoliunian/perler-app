@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Package, History, ScanSearch, PlusCircle, Settings, AlertCircle } from 'lucide-react';
+import { Package, History, ScanSearch, PlusCircle, Settings, AlertCircle, Palette } from 'lucide-react';
 import { MARD_PALETTE } from '../../constants/colors';
 import InventoryLogsModal from './InventoryLogsModal';
 import SmartDeductModal from './SmartDeductModal';
@@ -10,7 +10,8 @@ const InventoryTab = ({
     syncInventoryData,
     logInventoryAction,
     showToast,
-    setDialog
+    setDialog,
+    openColorPicker 
 }) => {
     const [isLogModalOpen, setIsLogModalOpen] = useState(false);
     const [smartDeductData, setSmartDeductData] = useState(null); 
@@ -46,18 +47,24 @@ const InventoryTab = ({
         if (invalidIds.length > 0) return showToast(`⚠️ 找不到色号: ${invalidIds.join(', ')}`);
         if (replenishAmount <= 0) return showToast("⚠️ 补充的数量必须大于 0");
         
-        const newInventory = { ...inventory }; 
-        const changes = {};
-        ids.forEach(id => { 
-            const currentStock = newInventory[id] || 0; 
-            newInventory[id] = currentStock + replenishAmount; 
-            changes[id] = replenishAmount; 
+        setDialog({
+            message: `📦 确定要为色号 ${ids.join(', ')} \n各补充 ${replenishAmount} 颗吗？`,
+            onConfirm: () => {
+                const newInventory = { ...inventory }; 
+                const changes = {};
+                ids.forEach(id => { 
+                    const currentStock = newInventory[id] || 0; 
+                    newInventory[id] = currentStock + replenishAmount; 
+                    changes[id] = replenishAmount; 
+                });
+                
+                syncInventoryData(newInventory);
+                logInventoryAction('快速补货', `为色号 ${ids.join(', ')} 各补充了 ${replenishAmount} 颗`, changes);
+                showToast(`✅ 成功为 ${ids.join(', ')} 各补充了 ${replenishAmount} 颗！`); 
+                setReplenishId('');
+                setDialog(null);
+            }
         });
-        
-        syncInventoryData(newInventory);
-        logInventoryAction('快速补货', `为色号 ${ids.join(', ')} 各补充了 ${replenishAmount} 颗`, changes);
-        showToast(`✅ 成功为 ${ids.join(', ')} 各补充了 ${replenishAmount} 颗！`); 
-        setReplenishId('');
     };
 
     const handleSetSpecificStock = () => {
@@ -67,23 +74,29 @@ const InventoryTab = ({
         if (invalidIds.length > 0) return showToast(`⚠️ 找不到色号: ${invalidIds.join(', ')}`);
         if (correctAmount < 0) return showToast("⚠️ 校正的数量不能小于 0");
         
-        const newInventory = { ...inventory }; 
-        const changes = {};
-        ids.forEach(id => { 
-            const currentStock = newInventory[id] || 0; 
-            newInventory[id] = correctAmount; 
-            if (correctAmount !== currentStock) changes[id] = correctAmount - currentStock; 
+        setDialog({
+            message: `⚠️ 确定要将色号 ${ids.join(', ')} \n强制校正为 ${correctAmount} 颗吗？\n（此操作将覆盖当前该色号的剩余库存）`,
+            onConfirm: () => {
+                const newInventory = { ...inventory }; 
+                const changes = {};
+                ids.forEach(id => { 
+                    const currentStock = newInventory[id] || 0; 
+                    newInventory[id] = correctAmount; 
+                    if (correctAmount !== currentStock) changes[id] = correctAmount - currentStock; 
+                });
+                
+                syncInventoryData(newInventory); 
+                logInventoryAction('数量校正', `将色号 ${ids.join(', ')} 的库存校正为 ${correctAmount} 颗`, changes);
+                showToast(`✅ 成功将 ${ids.join(', ')} 校正为 ${correctAmount} 颗！`); 
+                setCorrectId('');
+                setDialog(null);
+            }
         });
-        
-        syncInventoryData(newInventory); 
-        logInventoryAction('数量校正', `将色号 ${ids.join(', ')} 的库存校正为 ${correctAmount} 颗`, changes);
-        showToast(`✅ 成功将 ${ids.join(', ')} 校正为 ${correctAmount} 颗！`); 
-        setCorrectId('');
     };
 
     const handleBatchSetInventory = () => {
         setDialog({
-            message: `确定要将所有颜色的豆子数量全部初始化为 ${batchStockInput} 颗吗？\n（这会覆盖当前的所有库存记录）`,
+            message: `⚠️ 确定要将所有颜色的豆子数量全部初始化为 ${batchStockInput} 颗吗？\n（这会覆盖当前的所有库存记录，通常只在第一次导入库存时使用）`,
             onConfirm: () => {
                 const newInventory = {}; 
                 MARD_PALETTE.forEach(color => { newInventory[color.id] = batchStockInput; });
@@ -118,24 +131,31 @@ const InventoryTab = ({
                 </div>
               
                 <div className="flex flex-col gap-3 md:gap-4 pt-2">
+                    {/* 🚀 修复点：移除了 flex-none，统一使用 flex-1 等比撑满整行 */}
                     <div className="flex flex-col md:flex-row gap-3">
-                        <label className="flex-1 flex justify-center md:justify-start items-center gap-2 bg-gradient-to-r from-indigo-50 to-violet-50 p-2.5 rounded-xl border border-indigo-200 shadow-sm cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition-all">
+                        
+                        {/* 模块 1: 智能扣减 */}
+                        <label className="flex-1 flex justify-center items-center gap-2 bg-gradient-to-r from-indigo-50 to-violet-50 p-2.5 rounded-xl border border-indigo-200 shadow-sm cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition-all">
                            <ScanSearch className="w-4 h-4 md:w-5 md:h-5 text-indigo-600" />
                            <span className="text-xs md:text-sm font-bold text-indigo-800">上传图纸智能扣减</span>
                            <input type="file" className="hidden" accept="image/*" onChange={handleSmartDeductUpload} />
                         </label>
-                        <div className="flex items-center justify-between md:justify-start gap-2 bg-amber-50 p-2.5 rounded-xl border border-amber-200 shadow-sm shrink-0">
+
+                        {/* 模块 2: 缺货预警线 */}
+                        <div className="flex-1 flex items-center justify-between md:justify-center gap-2 bg-amber-50 p-2.5 rounded-xl border border-amber-200 shadow-sm">
                            <span className="text-xs md:text-sm font-bold text-amber-800 shrink-0">缺货预警线:</span>
                            <div className="flex items-center gap-1">
-                               <input type="number" value={lowStockThreshold} onChange={e=>setLowStockThreshold(Number(e.target.value))} className="w-16 md:w-16 border border-amber-300 px-2 py-1.5 rounded text-xs md:text-sm text-center font-bold focus:outline-none focus:ring-2 focus:ring-amber-400 bg-white" />
+                               <input type="number" value={lowStockThreshold} onChange={e=>setLowStockThreshold(Number(e.target.value))} className="w-16 md:w-20 border border-amber-300 px-2 py-1.5 rounded text-xs md:text-sm text-center font-bold focus:outline-none focus:ring-2 focus:ring-amber-400 bg-white" />
                                <span className="text-xs text-amber-600 font-medium">颗</span>
                            </div>
                         </div>
-                        <div className="flex items-center justify-between md:justify-start gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200 shrink-0">
-                           <span className="text-xs md:text-sm font-medium text-slate-700 shrink-0">全初始化为:</span>
+
+                        {/* 模块 3: 一键初始化 */}
+                        <div className="flex-1 flex items-center justify-between md:justify-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200 shadow-sm">
+                           <span className="text-xs md:text-sm font-bold text-slate-700 shrink-0">全初始化为:</span>
                            <div className="flex items-center gap-2">
-                               <input type="number" value={batchStockInput} onChange={e=>setBatchStockInput(Number(e.target.value))} className="w-16 md:w-16 border border-slate-300 px-2 py-1.5 rounded text-xs md:text-sm text-center focus:outline-none focus:ring-1 focus:ring-indigo-400 bg-white" />
-                               <button onClick={handleBatchSetInventory} className="bg-indigo-600 text-white px-3 py-1.5 rounded text-xs md:text-sm font-medium hover:bg-indigo-700 transition-colors shadow-sm shrink-0">执行</button>
+                               <input type="number" value={batchStockInput} onChange={e=>setBatchStockInput(Number(e.target.value))} className="w-16 md:w-20 border border-slate-300 px-2 py-1.5 rounded text-xs md:text-sm text-center font-bold focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white" />
+                               <button onClick={handleBatchSetInventory} className="bg-indigo-600 text-white px-3 py-1.5 rounded text-xs md:text-sm font-bold hover:bg-indigo-700 transition-colors shadow-sm shrink-0">执行</button>
                            </div>
                         </div>
                     </div>
@@ -143,17 +163,49 @@ const InventoryTab = ({
                     <div className="flex flex-col lg:flex-row gap-3">
                         <div className="flex-1 flex flex-wrap md:flex-nowrap items-center gap-2 bg-emerald-50 p-2.5 rounded-xl border border-emerald-200 shadow-sm min-w-min">
                            <span className="text-xs md:text-sm font-bold text-emerald-800 flex items-center w-full md:w-auto shrink-0 mb-1 md:mb-0"><PlusCircle className="w-4 h-4 mr-1"/> 快速补货:</span>
-                           <input type="text" placeholder="多色号(如A1 B2)" value={replenishId} onChange={e=>setReplenishId(e.target.value.toUpperCase())} className="flex-1 min-w-[120px] md:min-w-[100px] border border-emerald-300 px-2 py-1.5 text-xs md:text-sm font-bold text-slate-700 uppercase rounded focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white" />
+                           
+                           <div className="flex-1 min-w-[120px] md:min-w-[100px] relative flex items-center">
+                               <input type="text" placeholder="多色号(如A1 B2)" value={replenishId} onChange={e=>setReplenishId(e.target.value.toUpperCase())} className="w-full border border-emerald-300 px-2 py-1.5 pr-8 text-xs md:text-sm font-bold text-slate-700 uppercase rounded focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white" />
+                               <button 
+                                  onClick={() => {
+                                      const currentIds = replenishId.split(/[,，\s]+/).filter(Boolean);
+                                      openColorPicker && openColorPicker('inventory-multi', (selectedIds) => {
+                                          setReplenishId(selectedIds.join(' '));
+                                      }, currentIds);
+                                  }} 
+                                  className="absolute right-1 p-1.5 text-emerald-600 hover:bg-emerald-100 rounded transition-colors" 
+                                  title="从色板多选"
+                               >
+                                   <Palette className="w-3.5 h-3.5" />
+                               </button>
+                           </div>
+
                            <span className="text-emerald-600 text-xs font-bold shrink-0">+</span>
-                           <input type="number" placeholder="数量" value={replenishAmount} onChange={e=>setReplenishAmount(Number(e.target.value))} className="w-16 md:w-20 border border-emerald-300 px-2 py-1.5 text-xs md:text-sm font-medium text-slate-700 rounded focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white shrink-0" />
+                           <input type="number" placeholder="数量" value={replenishAmount} onChange={e=>setReplenishAmount(Number(e.target.value))} className="w-16 md:w-20 border border-emerald-300 px-2 py-1.5 text-xs md:text-sm font-bold text-slate-700 rounded focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white shrink-0" />
                            <button onClick={handleReplenish} className="w-full md:w-auto bg-emerald-600 text-white px-4 py-1.5 rounded text-xs md:text-sm font-bold hover:bg-emerald-700 transition-colors shadow-sm shrink-0 mt-2 md:mt-0">补充</button>
                         </div>
 
                         <div className="flex-1 flex flex-wrap md:flex-nowrap items-center gap-2 bg-blue-50 p-2.5 rounded-xl border border-blue-200 shadow-sm min-w-min">
                            <span className="text-xs md:text-sm font-bold text-blue-800 flex items-center w-full md:w-auto shrink-0 mb-1 md:mb-0"><Settings className="w-4 h-4 mr-1"/> 数量校正:</span>
-                           <input type="text" placeholder="多色号(如A1 B2)" value={correctId} onChange={e=>setCorrectId(e.target.value.toUpperCase())} className="flex-1 min-w-[120px] md:min-w-[100px] border border-blue-300 px-2 py-1.5 text-xs md:text-sm font-bold text-slate-700 uppercase rounded focus:outline-none focus:ring-2 focus:ring-blue-400 bg-white" />
+                           
+                           <div className="flex-1 min-w-[120px] md:min-w-[100px] relative flex items-center">
+                               <input type="text" placeholder="多色号(如A1 B2)" value={correctId} onChange={e=>setCorrectId(e.target.value.toUpperCase())} className="w-full border border-blue-300 px-2 py-1.5 pr-8 text-xs md:text-sm font-bold text-slate-700 uppercase rounded focus:outline-none focus:ring-2 focus:ring-blue-400 bg-white" />
+                               <button 
+                                  onClick={() => {
+                                      const currentIds = correctId.split(/[,，\s]+/).filter(Boolean);
+                                      openColorPicker && openColorPicker('inventory-multi', (selectedIds) => {
+                                          setCorrectId(selectedIds.join(' '));
+                                      }, currentIds);
+                                  }} 
+                                  className="absolute right-1 p-1.5 text-blue-600 hover:bg-blue-100 rounded transition-colors" 
+                                  title="从色板多选"
+                               >
+                                   <Palette className="w-3.5 h-3.5" />
+                               </button>
+                           </div>
+
                            <span className="text-blue-600 text-xs font-bold shrink-0">=</span>
-                           <input type="number" placeholder="数量" value={correctAmount} onChange={e=>setCorrectAmount(Number(e.target.value))} className="w-16 md:w-20 border border-blue-300 px-2 py-1.5 text-xs md:text-sm font-medium text-slate-700 rounded focus:outline-none focus:ring-2 focus:ring-blue-400 bg-white shrink-0" />
+                           <input type="number" placeholder="数量" value={correctAmount} onChange={e=>setCorrectAmount(Number(e.target.value))} className="w-16 md:w-20 border border-blue-300 px-2 py-1.5 text-xs md:text-sm font-bold text-slate-700 rounded focus:outline-none focus:ring-2 focus:ring-blue-400 bg-white shrink-0" />
                            <button onClick={handleSetSpecificStock} className="w-full md:w-auto bg-blue-600 text-white px-4 py-1.5 rounded text-xs md:text-sm font-bold hover:bg-blue-700 transition-colors shadow-sm shrink-0 mt-2 md:mt-0">校正</button>
                         </div>
                     </div>
@@ -219,7 +271,7 @@ const InventoryTab = ({
                 showToast={showToast}
                 aiProvider={aiProvider}
                 setAiProvider={setAiProvider}
-                setDialog={setDialog} /* 🚀 核心：将弹窗触发器传入给智能扣减组件 */
+                setDialog={setDialog}
             />
         </div>
     );

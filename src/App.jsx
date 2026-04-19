@@ -1,5 +1,4 @@
 import React, { useState, useCallback } from 'react';
-// 🚀 新增引入 RefreshCw 图标用于强制刷新
 import { LogOut, LayoutGrid, BookHeart, PackageSearch, PaintBucket, Sparkles, Brush, Globe, RefreshCw, ClipboardList } from 'lucide-react';
 
 import { useSupabase } from './hooks/useSupabase';
@@ -87,9 +86,7 @@ export default function App() {
     e.target.value = null;
   };
 
-  // 🚀 核心缓存破除魔法
   const handleForceRefresh = () => {
-    // 强制在 URL 后面加一个当前时间戳，浏览器会认为这是一个全新的网页，彻底无视旧缓存！
     const currentUrl = new URL(window.location.href);
     currentUrl.searchParams.set('v', new Date().getTime());
     window.location.replace(currentUrl.toString());
@@ -99,19 +96,21 @@ export default function App() {
     isOpen: false, mode: 'exclude', searchQuery: '', tempSelectedColors: [], callback: null
   });
 
-  const openColorPicker = (mode, callback = null) => {
+  // 🚀 升级：支持传入 initialColors 用于多选回显
+  const openColorPicker = (mode, callback = null, initialColors = []) => {
     setColorPickerConfig({
       isOpen: true, mode, searchQuery: '',
-      tempSelectedColors: mode === 'exclude' ? [...generatorHook.excludedColors] : [],
+      tempSelectedColors: mode === 'exclude' ? [...generatorHook.excludedColors] : initialColors,
       callback
     });
   };
 
   const closeColorPicker = () => setColorPickerConfig(prev => ({ ...prev, isOpen: false }));
 
+  // 🚀 升级：新增对 inventory-multi 模式的多选判定逻辑
   const handleColorClick = (colorId) => {
     const { mode, tempSelectedColors, callback } = colorPickerConfig;
-    if (mode === 'exclude') {
+    if (mode === 'exclude' || mode === 'inventory-multi') {
       const newSelected = tempSelectedColors.includes(colorId)
         ? tempSelectedColors.filter(id => id !== colorId)
         : [...tempSelectedColors, colorId];
@@ -156,7 +155,6 @@ export default function App() {
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
       <Toast message={toastMsg} />
 
-      {/* 🚀 修复 ConfirmDialog 偶尔不弹出的问题：强行注入 isOpen=true */}
       {dialog && (
         <ConfirmDialog
           isOpen={true}
@@ -176,7 +174,6 @@ export default function App() {
             <div className="flex items-center gap-2 md:gap-4">
               <span className="text-sm font-bold text-slate-600 hidden md:inline-block">嗨，{supabaseHook.accountName}</span>
               
-              {/* 🌟 新增的强刷缓存按钮 */}
               <button 
                 onClick={handleForceRefresh} 
                 className="p-2 text-indigo-500 hover:text-indigo-700 hover:bg-indigo-50 rounded-full transition-colors flex items-center" 
@@ -270,6 +267,7 @@ export default function App() {
             saveApiConfigToDb={supabaseHook.saveApiConfigToDb}
             showToast={showToast}
             setDialog={setDialog}
+            openColorPicker={openColorPicker}
           />
         )}
 
@@ -311,7 +309,6 @@ export default function App() {
         </nav>
       )}
 
-      {/* 🚀 移除了多余的 removebg 传参，保持代码清爽 */}
       {showCropper && cropperSrc && (
         <ImageCropper
           src={cropperSrc}
@@ -335,6 +332,12 @@ export default function App() {
           generatorHook.setExcludedColors(colorPickerConfig.tempSelectedColors);
           closeColorPicker();
           showToast("✨ 已过滤指定色号，图纸将重新生成");
+        }}
+        onConfirmMulti={() => {
+          if (colorPickerConfig.callback) {
+            colorPickerConfig.callback(colorPickerConfig.tempSelectedColors);
+          }
+          closeColorPicker();
         }}
       />
     </div>

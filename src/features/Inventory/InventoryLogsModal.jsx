@@ -1,18 +1,23 @@
 import React, { useState } from 'react';
-import { History, RefreshCw, Wand2, ScanSearch, PlusCircle, Settings, Undo, X, ChevronUp, ChevronDown } from 'lucide-react';
-import { MARD_PALETTE } from '../../constants/colors';
+import { History, RefreshCw, Wand2, ScanSearch, PlusCircle, Settings, Undo, X, ChevronUp, ChevronDown, Loader2 } from 'lucide-react';
+import { MARD_PALETTE } from '../../constants/colors'; // 🚀 统一使用全局色卡
 
 const InventoryLogsModal = ({ 
   isOpen, 
   onClose, 
-  inventoryLogs, 
+  inventoryLogs,
+  hasMoreLogs,    
+  loadMoreLogs,   
   inventory, 
   syncInventoryData, 
   logInventoryAction, 
+  markLogAsUndone,
   showToast, 
   setDialog 
 }) => {
   const [expandedLogIds, setExpandedLogIds] = useState(new Set());
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [locallyUndoneIds, setLocallyUndoneIds] = useState(new Set()); // 🚀 本地立即缓存已撤销的ID，防止重复点击
 
   if (!isOpen) return null;
 
@@ -35,14 +40,26 @@ const InventoryLogsModal = ({
                 const currentStock = newInventory[id] || 0; 
                 const reverseAmount = -amount; 
                 newInventory[id] = Math.max(0, currentStock + reverseAmount); 
-                inverseChanges[id] = newInventory[id] - currentStock; 
+                inverseChanges[id] = reverseAmount; // 🚀 修正：记录实际反向变化的数值
             });
             syncInventoryData(newInventory); 
-            logInventoryAction('撤销操作', `反向执行了 [${log.action_type}]`, inverseChanges);
+            logInventoryAction('撤销操作', `反向执行了: ${log.action_type}`, inverseChanges);
+            
+            if (markLogAsUndone) markLogAsUndone(log.id); 
+            
+            // 🚀 瞬间在 UI 上隐藏撤销按钮，体验更流畅
+            setLocallyUndoneIds(prev => new Set(prev).add(log.id)); 
+            
             showToast("✅ 已成功撤销该操作并恢复库存！"); 
             setDialog(null);
         }
     });
+  };
+
+  const handleLoadMore = async () => {
+    setLoadingMore(true);
+    if (loadMoreLogs) await loadMoreLogs();
+    setLoadingMore(false);
   };
 
   return (
@@ -71,32 +88,39 @@ const InventoryLogsModal = ({
                             const dateObj = new Date(log.created_at); 
                             const isExpanded = expandedLogIds.has(log.id); 
                             const hasDetails = log.color_changes && Object.keys(log.color_changes).length > 0;
+                            
+                            // 🚀 核心逻辑：判断记录是否可以撤销
+                            const isUndone = log.is_undone || locallyUndoneIds.has(log.id);
+                            const canUndo = log.action_type !== '撤销操作' && log.action_type !== 'UNDO' && log.action_type !== '全初始化' && hasDetails && !isUndone;
+
                             let icon = <History className="w-4 h-4 text-slate-500"/>; 
                             let bgClass = "bg-slate-100 border-slate-200"; 
-                            const canUndo = log.action_type !== 'UNDO' && log.action_type !== 'INIT' && hasDetails;
                             
                             if (log.action_type === '全初始化') { icon = <RefreshCw className="w-4 h-4 text-amber-500"/>; bgClass = "bg-amber-50 border-amber-200"; } 
                             else if (log.action_type === '内部扣减') { icon = <Wand2 className="w-4 h-4 text-indigo-500"/>; bgClass = "bg-indigo-50 border-indigo-200"; } 
-                            else if (log.action_type === '智能扣件') { icon = <ScanSearch className="w-4 h-4 text-violet-500"/>; bgClass = "bg-violet-50 border-violet-200"; } 
+                            else if (log.action_type === '智能扣减' || log.action_type === '智能扣件') { icon = <ScanSearch className="w-4 h-4 text-violet-500"/>; bgClass = "bg-violet-50 border-violet-200"; } 
                             else if (log.action_type === '快速补货') { icon = <PlusCircle className="w-4 h-4 text-emerald-500"/>; bgClass = "bg-emerald-50 border-emerald-200"; } 
                             else if (log.action_type === '数量校正') { icon = <Settings className="w-4 h-4 text-blue-500"/>; bgClass = "bg-blue-50 border-blue-200"; } 
-                            else if (log.action_type === '撤销操作') { icon = <Undo className="w-4 h-4 text-rose-500"/>; bgClass = "bg-rose-50 border-rose-200"; }
+                            else if (log.action_type === '撤销操作' || log.action_type === 'UNDO') { icon = <Undo className="w-4 h-4 text-rose-500"/>; bgClass = "bg-rose-50 border-rose-200"; }
 
                             return (
                                 <div key={log.id} className="relative pl-6">
                                     <div className={`absolute -left-[17px] top-0 w-8 h-8 rounded-full border-2 flex items-center justify-center shadow-sm ${bgClass}`}>{icon}</div>
                                     <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
                                         <div className="flex justify-between items-start mb-1.5">
-                                            <span className="text-[10px] text-slate-400 font-medium">
+                                            <span className="text-[10px] text-slate-400 font-medium flex items-center">
                                               {dateObj.toLocaleDateString()} {dateObj.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                                              {/* 已撤销的状态标记 */}
+                                              {isUndone && <span className="ml-2 bg-slate-100 text-slate-400 border border-slate-200 px-1.5 py-0.5 rounded shadow-sm text-[9px] font-bold">已撤销</span>}
                                             </span>
+                                            
                                             {canUndo && (
                                               <button onClick={() => handleUndoLog(log)} className="text-[10px] bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 px-2 py-1 rounded flex items-center transition-colors" title="撤销此操作并恢复库存">
                                                 <Undo className="w-3 h-3 mr-1" /> 撤销
                                               </button>
                                             )}
                                         </div>
-                                        <p className={`text-sm font-bold leading-snug ${log.action_type === 'UNDO' ? 'text-rose-600' : 'text-slate-800'}`}>
+                                        <p className={`text-sm font-bold leading-snug ${log.action_type === '撤销操作' || log.action_type === 'UNDO' ? 'text-rose-600' : 'text-slate-800'}`}>
                                           {log.message}
                                         </p>
                                         
@@ -128,6 +152,25 @@ const InventoryLogsModal = ({
                                 </div>
                             );
                         })}
+
+                        {hasMoreLogs && inventoryLogs.length > 0 && (
+                            <div className="relative pl-6 mt-4 pt-2">
+                                <button
+                                    onClick={handleLoadMore}
+                                    disabled={loadingMore}
+                                    className="w-full flex items-center justify-center px-5 py-3 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 font-bold text-sm hover:bg-indigo-100 transition-colors disabled:opacity-50 shadow-sm"
+                                >
+                                    {loadingMore ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ChevronDown className="w-4 h-4 mr-2" />}
+                                    {loadingMore ? '正在提取记录...' : '加载更多历史操作'}
+                                </button>
+                            </div>
+                        )}
+                        
+                        {!hasMoreLogs && inventoryLogs.length > 0 && (
+                            <div className="relative pl-6 mt-6 pb-2 text-center text-xs text-slate-400 font-medium">
+                                — 已经到底啦 —
+                            </div>
+                        )}
                     </div>
                 )}
             </div>

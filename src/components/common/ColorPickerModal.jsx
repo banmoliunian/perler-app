@@ -1,5 +1,5 @@
 import React from 'react';
-import { Filter, RefreshCw, Palette, X, Check, Wand2 } from 'lucide-react';
+import { Filter, RefreshCw, Palette, X, Check, Wand2, PackageSearch, CheckCircle2 } from 'lucide-react';
 import { MARD_PALETTE } from '../../constants/colors';
 
 const ColorPickerModal = ({
@@ -10,14 +10,15 @@ const ColorPickerModal = ({
   tempSelectedColors,
   colorStats,
   onColorClick,
-  onConfirmExclude
+  onConfirmExclude,
+  onConfirmMulti // 🚀 接收新增的回调
 }) => {
   if (!config.isOpen) return null;
 
-  // === 逻辑修正：判定是否需要显示“当前已使用”提示 ===
-  // 1. replacement: 色号替换流程 (from/to)
-  // 2. exclude: 智能过滤流程 (用于标记哪些缺货色号在图中存在)
   const shouldShowUsageHint = config.mode === 'from' || config.mode === 'to' || config.mode === 'exclude';
+  
+  // 🚀 核心判定：当前是否处于“多选”模式
+  const isMultiMode = config.mode === 'exclude' || config.mode === 'inventory-multi';
 
   return (
     <div className="fixed inset-0 z-[4000] bg-slate-900/60 flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in duration-200">
@@ -27,6 +28,7 @@ const ColorPickerModal = ({
         <div className="p-4 md:p-5 border-b border-slate-200 flex justify-between items-center bg-slate-50 shrink-0">
           <h3 className="font-bold text-slate-800 flex items-center text-sm md:text-base">
             {config.mode === 'exclude' && <><Filter className="w-4 h-4 mr-2 text-indigo-600" />选择要过滤的缺货色号 (可多选)</>}
+            {config.mode === 'inventory-multi' && <><PackageSearch className="w-4 h-4 mr-2 text-indigo-600" />批量选择需要操作的色号</>}
             {config.mode === 'from' && <><RefreshCw className="w-4 h-4 mr-2 text-indigo-600" />选择要被替换的【原色号】</>}
             {config.mode === 'to' && <><RefreshCw className="w-4 h-4 mr-2 text-indigo-600" />选择替换后的【新色号】</>}
             {config.mode === 'paint' && <><Palette className="w-4 h-4 mr-2 text-indigo-600" />请选择画笔颜色</>}
@@ -46,7 +48,6 @@ const ColorPickerModal = ({
             className="w-full bg-slate-100 border border-slate-200 px-4 py-2.5 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-400 outline-none transition-all font-medium text-slate-700 placeholder:text-slate-400 uppercase"
           />
           
-          {/* === 修复：在替换模式和智能过滤模式下均显示提示 === */}
           {shouldShowUsageHint && colorStats && colorStats.length > 0 && (
             <div className="mt-4 md:mt-5 flex items-start bg-emerald-50/50 border border-emerald-100 p-2.5 md:p-3 rounded-lg md:rounded-xl">
               <div className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-emerald-500 shrink-0 mt-[5px] md:mt-[6px] mr-2"></div>
@@ -60,8 +61,8 @@ const ColorPickerModal = ({
         {/* Color Grid */}
         <div className="flex-1 overflow-y-auto p-4 md:p-5 grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-3 md:gap-4 content-start bg-slate-50/50">
           {MARD_PALETTE.filter(c => c.id.toLowerCase().includes(searchQuery.toLowerCase()) || c.name?.toLowerCase().includes(searchQuery.toLowerCase())).map(c => {
-            const isSelected = config.mode === 'exclude' ? tempSelectedColors.includes(c.id) : false;
-            // 绿点逻辑：在替换模式或过滤模式下，且该颜色在图纸中存在时显示
+            // 🚀 这里改为使用 isMultiMode 判断是否可以多选高亮
+            const isSelected = isMultiMode ? tempSelectedColors.includes(c.id) : false;
             const isUsed = shouldShowUsageHint && colorStats?.some(stat => stat.id === c.id);
 
             return (
@@ -70,7 +71,6 @@ const ColorPickerModal = ({
                 onClick={() => onColorClick(c.id)}
                 className={`relative flex flex-col items-center p-2 md:p-3 rounded-xl border-2 transition-all ${isSelected ? 'border-indigo-500 bg-indigo-50 scale-105 shadow-md' : 'border-slate-200 bg-white hover:border-indigo-300 hover:shadow-sm'}`}
               >
-                {/* 绿点显示 */}
                 {isUsed && (
                     <span className="absolute top-1 right-1 w-2 md:w-2.5 h-2 md:h-2.5 bg-emerald-400 rounded-full shadow-sm border border-white" title="图纸中已使用"></span>
                 )}
@@ -83,16 +83,25 @@ const ColorPickerModal = ({
           })}
         </div>
 
-        {/* Footer (仅限 Exclude 模式) */}
-        {config.mode === 'exclude' && (
+        {/* Footer (🚀 只要是多选模式，就显示底部栏) */}
+        {isMultiMode && (
           <div className="p-4 border-t border-slate-200 bg-white flex justify-between items-center shrink-0 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
             <span className="text-sm text-slate-600 font-medium">
               已选择 <strong className="text-indigo-600 text-base mx-1">{tempSelectedColors.length}</strong> 个色号
             </span>
             <div className="flex gap-2 md:gap-3">
               <button onClick={onClose} className="px-4 py-2.5 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">取消</button>
-              <button onClick={onConfirmExclude} className="px-5 md:px-6 py-2.5 text-sm bg-indigo-600 text-white font-bold rounded-xl shadow-md hover:bg-indigo-700 transition-colors flex items-center">
-                <Wand2 className="w-4 h-4 mr-1.5" /> 确认过滤并重新生成
+              
+              {/* 区分不同模式下的确认按钮文字和行为 */}
+              <button 
+                onClick={config.mode === 'exclude' ? onConfirmExclude : onConfirmMulti} 
+                className="px-5 md:px-6 py-2.5 text-sm bg-indigo-600 text-white font-bold rounded-xl shadow-md hover:bg-indigo-700 transition-colors flex items-center"
+              >
+                {config.mode === 'exclude' ? (
+                   <><Wand2 className="w-4 h-4 mr-1.5" /> 确认过滤并重新生成</>
+                ) : (
+                   <><CheckCircle2 className="w-4 h-4 mr-1.5" /> 确认使用这些色号</>
+                )}
               </button>
             </div>
           </div>
