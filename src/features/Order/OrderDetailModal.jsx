@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, CheckCircle2, AlertCircle, Trash2, Package, Loader2 } from 'lucide-react';
+import { X, CheckCircle2, AlertCircle, Trash2, Package, Loader2, CalendarClock, MessageSquareText } from 'lucide-react';
 import { MARD_PALETTE } from '../../constants/colors';
 
 const OrderDetailModal = ({ 
@@ -12,11 +12,9 @@ const OrderDetailModal = ({
     deleteOrder,
     setDialog,
     showToast,
-    updateOrderRevenue // 🚀 接收收益保存方法
+    updateOrderRevenue
 }) => {
     const [processingTasks, setProcessingTasks] = useState(new Set());
-    
-    // 🚀 新增：收益状态管理
     const [revenueInput, setRevenueInput] = useState(order?.revenue || '');
     const [isSavingRevenue, setIsSavingRevenue] = useState(false);
 
@@ -37,13 +35,7 @@ const OrderDetailModal = ({
 
     const needList = Object.entries(remainingNeeds).map(([id, data]) => {
         const currentStock = inventory[id] || 0;
-        return {
-            id,
-            needed: data.total,
-            stock: currentStock,
-            diff: currentStock - data.total,
-            sources: data.sources
-        };
+        return { id, needed: data.total, stock: currentStock, diff: currentStock - data.total, sources: data.sources };
     }).sort((a, b) => a.diff - b.diff); 
 
     const isMissingStock = needList.some(item => item.diff < 0);
@@ -135,7 +127,6 @@ const OrderDetailModal = ({
         });
     }
 
-    // 🚀 保存收益的防抖处理
     const handleSaveRevenue = async () => {
         setIsSavingRevenue(true);
         await updateOrderRevenue(order.id, revenueInput);
@@ -146,17 +137,39 @@ const OrderDetailModal = ({
         <div className="fixed inset-0 z-[1000] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 md:p-6 animate-in fade-in duration-200">
             <div className="bg-white w-full max-w-5xl max-h-[90vh] md:max-h-[95vh] rounded-2xl overflow-hidden shadow-2xl flex flex-col">
                 
-                <div className="p-4 md:p-5 border-b border-slate-100 flex justify-between items-start md:items-center bg-slate-50 shrink-0 gap-3">
+                <div className="p-4 md:p-5 border-b border-slate-100 flex justify-between items-start bg-slate-50 shrink-0 gap-3">
                     <div className="flex-1 min-w-0">
-                        <h3 className="text-lg md:text-xl font-black text-slate-800 flex items-center flex-wrap gap-2">
-                            <Package className="w-5 h-5 text-indigo-500 shrink-0" />
-                            <span className="truncate" title={order.customer_name}>{order.customer_name}</span>
-                            {order.status === 'completed' && <span className="px-2.5 py-1 bg-green-100 text-green-700 text-[10px] md:text-xs rounded-full font-bold shrink-0">已完结</span>}
-                            {order.status === 'pending' && <span className="px-2.5 py-1 bg-amber-100 text-amber-700 text-[10px] md:text-xs rounded-full font-bold shrink-0">进行中</span>}
-                        </h3>
-                        <p className="text-xs text-slate-400 mt-1.5 truncate">创建时间: {new Date(order.created_at).toLocaleString()}</p>
+                        <div className="flex items-center justify-between">
+                            <h3 className="text-lg md:text-xl font-black text-slate-800 flex items-center flex-wrap gap-2">
+                                <Package className="w-5 h-5 text-indigo-500 shrink-0" />
+                                <span className="truncate" title={order.customer_name}>{order.customer_name}</span>
+                                {order.status === 'completed' && <span className="px-2.5 py-1 bg-green-100 text-green-700 text-[10px] md:text-xs rounded-full font-bold shrink-0">已完结</span>}
+                                {order.status === 'pending' && <span className="px-2.5 py-1 bg-amber-100 text-amber-700 text-[10px] md:text-xs rounded-full font-bold shrink-0">进行中</span>}
+                            </h3>
+                            <div className="flex gap-1 md:gap-2 shrink-0 md:hidden">
+                                <button onClick={handleDelete} className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-colors"><Trash2 className="w-5 h-5" /></button>
+                                <button onClick={onClose} className="p-1.5 text-slate-400 hover:bg-slate-200 rounded-xl transition-colors"><X className="w-6 h-6" /></button>
+                            </div>
+                        </div>
+
+                        {/* 🚀 新增：头部详情信息平铺展示区 */}
+                        <div className="flex flex-col md:flex-row gap-2 md:gap-4 mt-2.5">
+                            <span className="text-xs text-slate-400">📅 创建于: {new Date(order.created_at).toLocaleString()}</span>
+                            {order.estimated_shipping_time && (
+                                <span className="text-xs font-bold text-amber-600 flex items-center">
+                                    <CalendarClock className="w-3.5 h-3.5 mr-1" /> 预计发货: {order.estimated_shipping_time}
+                                </span>
+                            )}
+                        </div>
+                        {order.remarks && (
+                            <div className="mt-2.5 text-xs text-slate-600 bg-white p-2 rounded-lg border border-slate-200 flex items-start">
+                                <MessageSquareText className="w-4 h-4 mr-1.5 text-indigo-400 shrink-0 mt-px" />
+                                <span><strong className="text-slate-700">备注：</strong>{order.remarks}</span>
+                            </div>
+                        )}
                     </div>
-                    <div className="flex gap-1 md:gap-2 shrink-0">
+                    
+                    <div className="hidden md:flex gap-1 md:gap-2 shrink-0">
                         <button onClick={handleDelete} className="p-1.5 md:p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-colors" title="删除订单"><Trash2 className="w-5 h-5" /></button>
                         <button onClick={onClose} className="p-1.5 md:p-2 text-slate-400 hover:bg-slate-200 rounded-xl transition-colors"><X className="w-6 h-6" /></button>
                     </div>
@@ -164,10 +177,8 @@ const OrderDetailModal = ({
 
                 <div className="flex flex-col lg:flex-row flex-1 overflow-y-auto lg:overflow-hidden min-h-0">
                     
-                    {/* 左侧区域：如果在进行中则显示缺货预警，如果完结则显示收益记账 */}
                     <div className="w-full lg:w-[40%] border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col shrink-0 lg:shrink lg:min-h-0 bg-white">
                         {order.status === 'completed' ? (
-                            // 🚀 全新的完结专属页面 (收益录入台)
                             <div className="h-full flex flex-col items-center justify-center p-4 md:p-6 bg-emerald-50/40">
                                 <div className="bg-white p-5 md:p-8 rounded-3xl shadow-sm border border-emerald-100 flex flex-col items-center text-center w-full max-w-sm">
                                     <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mb-4">
@@ -201,7 +212,6 @@ const OrderDetailModal = ({
                                 </div>
                             </div>
                         ) : (
-                            // 未完结时：依然显示盘点表
                             <>
                                 <div className="p-4 bg-indigo-50/50 border-b border-slate-100 shrink-0">
                                     <h4 className="font-bold text-slate-800 flex items-center">
@@ -266,7 +276,6 @@ const OrderDetailModal = ({
                         )}
                     </div>
 
-                    {/* 右侧：子任务图纸进度 */}
                     <div className="w-full lg:w-[60%] flex flex-col bg-slate-50 shrink-0 lg:shrink lg:min-h-0">
                         <div className="p-4 border-b border-slate-200 shrink-0 flex justify-between items-center bg-white">
                             <h4 className="font-bold text-slate-800">📸 生产进度 ({order.sub_tasks.filter(t=>t.is_completed).length}/{order.sub_tasks.length})</h4>

@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
-import { ClipboardList, Plus, Loader2, X, ChevronRight, PackageCheck, Trash2, ChevronDown, ChevronUp, ImageIcon, Wallet } from 'lucide-react';
+import { ClipboardList, Plus, Loader2, X, ChevronRight, PackageCheck, Trash2, ChevronDown, ChevronUp, ImageIcon, Wallet, CalendarClock, MessageSquareText } from 'lucide-react';
 import { useOrderManagement } from '../../hooks/useOrderManagement';
 import OrderDetailModal from './OrderDetailModal';
 import { MARD_PALETTE } from '../../constants/colors';
 
 const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventoryAction, showToast, setDialog }) => {
-    // 🚀 取出新加入的 activeTab 控制器和全局收益 globalRevenue
     const { 
         orders, isLoadingOrders, analyzeImagesBatch, createOrder, updateOrderTasks, deleteOrder, updateOrderRevenue,
         activeTab, setActiveTab, globalRevenue 
@@ -15,11 +14,13 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
     const [selectedOrder, setSelectedOrder] = useState(null); 
 
     const [customerName, setCustomerName] = useState('');
+    // 🚀 新增：两个字段的 State
+    const [estimatedShippingTime, setEstimatedShippingTime] = useState('');
+    const [remarks, setRemarks] = useState('');
+
     const [aiProvider, setAiProvider] = useState(() => localStorage.getItem('perler-ai-provider') || 'zhipu');
-    
     const [analyzeProgress, setAnalyzeProgress] = useState(null); 
     const [tempSubTasks, setTempSubTasks] = useState([]); 
-    
     const [isCreatingOrder, setIsCreatingOrder] = useState(false);
     const [expandedTaskIds, setExpandedTaskIds] = useState([]);
 
@@ -28,22 +29,15 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
         if (files.length === 0) return;
         
         setAnalyzeProgress({ current: 0, total: files.length, fileName: '准备中...', status: 'starting' });
-        
-        const results = await analyzeImagesBatch(files, aiProvider, (progress) => {
-            setAnalyzeProgress(progress);
-        });
-        
+        const results = await analyzeImagesBatch(files, aiProvider, (progress) => setAnalyzeProgress(progress));
         setTempSubTasks(results);
         setAnalyzeProgress(null);
         e.target.value = null; 
-        
         setExpandedTaskIds([]);
     };
 
     const toggleTaskExpand = (taskId) => {
-        setExpandedTaskIds(prev => 
-            prev.includes(taskId) ? prev.filter(id => id !== taskId) : [...prev, taskId]
-        );
+        setExpandedTaskIds(prev => prev.includes(taskId) ? prev.filter(id => id !== taskId) : [...prev, taskId]);
     };
 
     const handleUpdateTaskItem = (taskId, itemIndex, field, value) => {
@@ -87,17 +81,19 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
             return { ...task, items: validItems };
         });
 
-        const hasEmptyTasks = cleanedTasks.some(task => task.items.length === 0);
-        if (hasEmptyTasks) {
+        if (cleanedTasks.some(task => task.items.length === 0)) {
             return showToast("⚠️ 有图纸未包含任何有效色号，请检查校对列表！");
         }
         
         setIsCreatingOrder(true);
         try {
-            const success = await createOrder(customerName, cleanedTasks);
+            // 🚀 传入新增的两个参数
+            const success = await createOrder(customerName, cleanedTasks, remarks, estimatedShippingTime);
             if (success) {
                 setIsCreateModalOpen(false);
                 setCustomerName('');
+                setRemarks(''); // 清空状态
+                setEstimatedShippingTime(''); // 清空状态
                 setTempSubTasks([]);
                 setExpandedTaskIds([]);
             }
@@ -108,7 +104,6 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
 
     return (
         <div className="space-y-6 animate-in fade-in duration-300">
-            {/* 顶部总控台 */}
             <div className="bg-white p-5 md:p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col gap-5">
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                     <div>
@@ -124,7 +119,6 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                             <div className="bg-emerald-100 p-1.5 rounded-lg shrink-0"><Wallet className="w-5 h-5 text-emerald-600"/></div>
                             <div className="min-w-0 flex-1">
                                 <p className="text-[10px] md:text-xs text-emerald-600 font-bold">累计总收益</p>
-                                {/* 🚀 使用后端实时聚合查回来的 globalRevenue */}
                                 <p className="text-base md:text-lg font-black text-emerald-700 truncate">¥ {globalRevenue.toFixed(2)}</p>
                             </div>
                         </div>
@@ -137,7 +131,6 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                     </div>
                 </div>
 
-                {/* 🚀 新增：状态筛选 Tab 栏 */}
                 <div className="flex bg-slate-50 p-1 rounded-xl w-full md:w-max border border-slate-200/80">
                     <button 
                         onClick={() => setActiveTab('pending')}
@@ -154,14 +147,12 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                 </div>
             </div>
 
-            {/* 订单列表展示区 */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {isLoadingOrders ? (
                     <div className="col-span-full py-12 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-indigo-500" /></div>
                 ) : orders.length === 0 ? (
                     <div className="col-span-full py-16 flex flex-col items-center justify-center text-slate-400 bg-white rounded-2xl border border-dashed border-slate-200">
                         <PackageCheck className="w-12 h-12 mb-3 text-slate-300" />
-                        {/* 🚀 动态空状态文案 */}
                         <p>{activeTab === 'pending' ? '目前没有进行中的订单，点击右上角新建一个吧！' : '目前还没有已完结的订单哦。'}</p>
                     </div>
                 ) : (
@@ -176,7 +167,7 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                                 onClick={() => setSelectedOrder(order)}
                                 className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm hover:shadow-md hover:border-indigo-300 transition-all cursor-pointer group flex flex-col animate-in zoom-in-95 duration-200"
                             >
-                                <div className="flex justify-between items-start mb-3">
+                                <div className="flex justify-between items-start mb-2">
                                     <h3 className="font-bold text-lg text-slate-800 line-clamp-1 pr-2">{order.customer_name}</h3>
                                     {order.status === 'completed' ? (
                                         <div className="flex flex-col items-end shrink-0 gap-1">
@@ -184,10 +175,19 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                                             {order.revenue > 0 && <span className="text-xs font-black text-emerald-600">¥ {order.revenue}</span>}
                                         </div>
                                     ) : (
-                                        <span className="shrink-0 px-2 py-0.5 bg-amber-100 text-amber-700 text-[10px] rounded font-bold">进行中</span>
+                                        <span className="shrink-0 px-2 py-0.5 bg-indigo-100 text-indigo-700 text-[10px] rounded font-bold">进行中</span>
                                     )}
                                 </div>
-                                <div className="text-sm text-slate-500 mb-4 flex-1">包含 {totalCount} 张图纸</div>
+                                
+                                <div className="text-sm text-slate-500 mb-2 flex-1">包含 {totalCount} 张图纸</div>
+                                
+                                {/* 🚀 新增：卡片外显发货时间 */}
+                                {order.estimated_shipping_time && order.status === 'pending' && (
+                                    <div className="mb-3 w-fit bg-amber-50 border border-amber-100 px-2.5 py-1 rounded-lg flex items-center text-xs font-bold text-amber-700">
+                                        <CalendarClock className="w-3.5 h-3.5 mr-1" /> 发货：{order.estimated_shipping_time}
+                                    </div>
+                                )}
+
                                 <div className="mt-auto">
                                     <div className="flex justify-between text-xs font-bold text-slate-500 mb-1">
                                         <span>进度</span><span>{completedCount}/{totalCount}</span>
@@ -196,7 +196,7 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                                         <div className={`h-2 rounded-full transition-all duration-500 ${order.status === 'completed' ? 'bg-green-500' : 'bg-indigo-500'}`} style={{ width: `${progress}%` }}></div>
                                     </div>
                                     <button className="w-full text-indigo-600 text-sm font-bold bg-indigo-50 group-hover:bg-indigo-100 py-2 rounded-lg flex items-center justify-center transition-colors">
-                                        查看详情并扣料 <ChevronRight className="w-4 h-4 ml-1" />
+                                        查看详情管理 <ChevronRight className="w-4 h-4 ml-1" />
                                     </button>
                                 </div>
                             </div>
@@ -205,7 +205,6 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                 )}
             </div>
 
-            {/* 新建订单弹窗 */}
             {isCreateModalOpen && (
                 <div className="fixed inset-0 z-[1000] bg-slate-900/80 backdrop-blur-sm flex flex-col md:items-center md:justify-center p-0 md:p-4">
                     <div className="bg-white w-full flex-1 md:flex-none md:h-[90vh] max-w-5xl flex flex-col rounded-none md:rounded-2xl overflow-hidden shadow-2xl animate-in slide-in-from-bottom-full md:zoom-in-95 duration-300">
@@ -217,33 +216,51 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                         
                         <div className="flex-1 min-h-0 overflow-y-auto p-4 md:p-6 space-y-5 bg-white">
                             
-                            <div className="shrink-0 flex flex-col md:flex-row gap-4 md:gap-6">
-                                <div className="flex-1">
-                                    <label className="block text-sm font-bold mb-1.5">订单/客户名称 <span className="text-red-500">*</span></label>
-                                    <input type="text" value={customerName} onChange={e=>setCustomerName(e.target.value)} disabled={isCreatingOrder} placeholder="例如：客户A - 皮卡丘挂件5个" className="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm md:text-base focus:ring-2 focus:ring-indigo-400 font-medium disabled:bg-slate-100 shadow-sm" />
+                            {/* 🚀 表单区域重构：加入发货日期与备注 */}
+                            <div className="shrink-0 space-y-4 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                                <div className="flex flex-col md:flex-row gap-4">
+                                    <div className="flex-1">
+                                        <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase">客户名称 / 订单名 <span className="text-red-500">*</span></label>
+                                        <input type="text" value={customerName} onChange={e=>setCustomerName(e.target.value)} disabled={isCreatingOrder} placeholder="例如：客户A - 10个皮卡丘" className="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-indigo-400 outline-none disabled:bg-slate-100 shadow-sm bg-white" />
+                                    </div>
+                                    <div className="flex-[1.5]">
+                                        <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase">订单备注 <span className="text-slate-400 font-normal">(选填)</span></label>
+                                        <div className="relative">
+                                            <MessageSquareText className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                                            <input type="text" value={remarks} onChange={e=>setRemarks(e.target.value)} disabled={isCreatingOrder} placeholder="例如：加急订单，需要使用加固包装发顺丰" className="w-full border border-slate-300 rounded-xl pl-9 pr-4 py-3 text-sm focus:ring-2 focus:ring-indigo-400 outline-none disabled:bg-slate-100 shadow-sm bg-white" />
+                                        </div>
+                                    </div>
                                 </div>
-                                <div className="flex-1">
-                                    <label className="block text-sm font-bold mb-1.5">批量上传图纸解析 <span className="text-slate-400 font-normal">(支持多选)</span></label>
-                                    {analyzeProgress ? (
-                                        <div className="bg-indigo-50 border border-indigo-100 p-3 rounded-xl flex items-center gap-3 h-[50px] shadow-sm">
-                                            <Loader2 className="w-5 h-5 animate-spin text-indigo-500 shrink-0" />
-                                            <div className="min-w-0">
-                                                <p className="text-sm font-bold text-indigo-700">正在解析第 {analyzeProgress.current} / {analyzeProgress.total} 张</p>
-                                                <p className="text-xs text-indigo-400 truncate w-48">{analyzeProgress.fileName}</p>
+                                <div className="flex flex-col md:flex-row gap-4">
+                                    <div className="flex-1">
+                                        <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase">预计发货时间 <span className="text-slate-400 font-normal">(选填)</span></label>
+                                        <div className="relative">
+                                            <CalendarClock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                                            <input type="date" value={estimatedShippingTime} onChange={e=>setEstimatedShippingTime(e.target.value)} disabled={isCreatingOrder} className="w-full border border-slate-300 rounded-xl pl-9 pr-4 py-3 text-sm focus:ring-2 focus:ring-indigo-400 outline-none disabled:bg-slate-100 shadow-sm bg-white cursor-pointer" />
+                                        </div>
+                                    </div>
+                                    <div className="flex-[1.5]">
+                                        <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase">批量解析图纸 <span className="text-slate-400 font-normal">(必填，支持多选)</span></label>
+                                        {analyzeProgress ? (
+                                            <div className="bg-indigo-50 border border-indigo-100 px-3 rounded-xl flex items-center gap-3 h-[46px] shadow-sm">
+                                                <Loader2 className="w-5 h-5 animate-spin text-indigo-500 shrink-0" />
+                                                <div className="min-w-0">
+                                                    <p className="text-xs font-bold text-indigo-700">正在解析 {analyzeProgress.current} / {analyzeProgress.total}</p>
+                                                </div>
                                             </div>
-                                        </div>
-                                    ) : (
-                                        <div className="flex gap-2 h-[50px]">
-                                            <label className={`flex-1 border border-indigo-200 bg-indigo-50 text-indigo-600 h-full rounded-xl flex justify-center items-center font-bold text-sm shadow-sm ${isCreatingOrder ? 'opacity-50 cursor-not-allowed' : 'hover:bg-indigo-100 cursor-pointer transition-colors'}`}>
-                                                <Plus className="w-4 h-4 mr-1" /> 选择多张图纸
-                                                <input type="file" multiple accept="image/*" className="hidden" onChange={handleFilesSelect} disabled={isCreatingOrder} />
-                                            </label>
-                                            <select value={aiProvider} onChange={e => setAiProvider(e.target.value)} disabled={isCreatingOrder} className="border border-slate-200 rounded-xl px-2 h-full text-sm focus:ring-2 focus:ring-indigo-400 font-medium text-slate-700 w-28 md:w-32 disabled:bg-slate-100 shadow-sm bg-white">
-                                                <option value="zhipu">智谱 GLM</option>
-                                                <option value="qwen">通义千问</option>
-                                            </select>
-                                        </div>
-                                    )}
+                                        ) : (
+                                            <div className="flex gap-2 h-[46px]">
+                                                <label className={`flex-1 border border-indigo-200 bg-indigo-50 text-indigo-600 h-full rounded-xl flex justify-center items-center font-bold text-sm shadow-sm ${isCreatingOrder ? 'opacity-50 cursor-not-allowed' : 'hover:bg-indigo-100 cursor-pointer transition-colors'}`}>
+                                                    <Plus className="w-4 h-4 mr-1" /> 上传图纸
+                                                    <input type="file" multiple accept="image/*" className="hidden" onChange={handleFilesSelect} disabled={isCreatingOrder} />
+                                                </label>
+                                                <select value={aiProvider} onChange={e => setAiProvider(e.target.value)} disabled={isCreatingOrder} className="border border-slate-200 rounded-xl px-2 h-full text-sm focus:ring-2 focus:ring-indigo-400 font-medium text-slate-700 w-24 md:w-32 disabled:bg-slate-100 shadow-sm bg-white outline-none">
+                                                    <option value="zhipu">智谱 GLM</option>
+                                                    <option value="qwen">通义千问</option>
+                                                </select>
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
                             </div>
 
