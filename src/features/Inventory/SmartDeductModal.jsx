@@ -3,18 +3,23 @@ import { X, ScanSearch, Loader2, PlusCircle, Trash2, Package, Info, Crop, ZoomIn
 import ReactCrop from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
+// 🚀 终极杀招：直接引入你的 221 色卡库，再也不怕外面传进来的数据是空的了！
+import { MARD_PALETTE } from '../../constants/colors';
 
 const SmartDeductModal = ({
   activeColors, 
   initialData, 
   onClose, 
-  inventory, 
+  inventory = {}, 
   syncInventoryData,
   logInventoryAction, 
   showToast, 
   aiProvider, 
   setAiProvider
 }) => {
+  // 🚀 核心修复 1：如果外面传进来的 activeColors 是空的，直接用你的 MARD_PALETTE 兜底！
+  const safeActiveColors = (activeColors && activeColors.length > 0) ? activeColors : MARD_PALETTE;
+
   const [step, setStep] = useState('crop'); 
   const imgRef = useRef(null);
   const [crop, setCrop] = useState();
@@ -80,17 +85,37 @@ const SmartDeductModal = ({
         
         let parsedItems = Array.isArray(result) ? result : (Array.isArray(result?.items) ? result.items : []);
         const validItems = [];
+        
+        // 🚀 核心修复 2：暴力清洗！不管 AI 返回 "H 1", "H-01" 还是 "h1"，全被强行洗成 "H1"
+        const normalizeId = (id) => String(id).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^([A-Z]+)0+([0-9]+)$/, '$1$2');
+
         parsedItems.forEach(item => {
-            let upperId = String(item.id).trim().toUpperCase().replace(/^([A-Z]+)0+([0-9]+)$/, '$1$2'); 
-            if (activeColors.some(c => c.id === upperId)) validItems.push({ id: upperId, count: Number(item.count) || 0 });
+            if (!item || item.id == null) return; 
+            
+            const normalizedAiId = normalizeId(item.id);
+            
+            // 去安全的 221 色卡库里匹配颜色
+            const matchedColor = safeActiveColors.find(c => c && normalizeId(c.id) === normalizedAiId);
+            
+            if (matchedColor) {
+                // 完美匹配！直接使用数据库里原汁原味的 ID
+                validItems.push({ id: matchedColor.id, count: Number(item.count) || 0 });
+            } else if (/^[A-Z]+\d+$/.test(normalizedAiId)) {
+                // 虽然符合色号格式，但 221 色里没有（比如 AI 乱造了个 Z99），也强行放行
+                validItems.push({ id: normalizedAiId, count: Number(item.count) || 0 });
+                console.warn(`⚠️ 提取出色号 ${normalizedAiId}，但 221 色库中不存在此颜色`);
+            }
         });
         
-        if (validItems.length === 0) throw new Error("未能识别到有效色号，请检查图片是否清晰");
+        if (validItems.length === 0) {
+            throw new Error("未能从图纸中提取到合规的色号，请检查图片是否清晰");
+        }
+        
         setModalState(prev => ({ ...prev, isLoading: false, hasAnalyzed: true, items: validItems }));
         
     } catch (err) { 
         setModalState(prev => ({ ...prev, isLoading: false, hasAnalyzed: false, items: [] })); 
-        showToast("⚠️ 当前网络拥挤或识别失败，请稍后重试或尝试切换上方模型");
+        showToast(`⚠️ ${err.message}`);
         console.error("🤖 AI 识别内部报错:", err);
     }
   };
@@ -104,13 +129,16 @@ const SmartDeductModal = ({
 
   const confirmSmartDeduct = () => {
       const { items, subject } = modalState;
-      const itemsToDeduct = items.filter(item => item.id && activeColors.some(c => c.id === item.id) && item.count > 0);
+      const itemsToDeduct = items.filter(item => item.id && item.count > 0);
       if (itemsToDeduct.length === 0) return showToast("⚠️ 无有效数据");
+      
       const newInventory = { ...inventory }; 
       const changes = {};
       let total = 0;
       itemsToDeduct.forEach(item => { 
-          newInventory[item.id] -= item.count; changes[item.id] = -item.count; total += item.count; 
+          newInventory[item.id] = (newInventory[item.id] || 0) - item.count; 
+          changes[item.id] = -item.count; 
+          total += item.count; 
       });
       syncInventoryData(newInventory); 
       logInventoryAction('智能扣减', `制作【${subject || '未命名'}】，共消耗 ${total} 颗`, changes);
@@ -119,16 +147,14 @@ const SmartDeductModal = ({
   };
 
   const hasInsufficient = modalState.items.some(item => {
-      return item.id && activeColors.some(c => c.id === item.id) && item.count > 0 && (inventory[item.id] || 0) < item.count;
+      return item.id && item.count > 0 && (inventory[item.id] || 0) < item.count;
   });
 
   return (
     <div className="fixed inset-0 z-[1000] bg-slate-900/80 flex flex-col items-center justify-end md:justify-center p-0 md:p-4 backdrop-blur-sm animate-in fade-in">
-         {/* 🚀 参考色卡弹窗布局：高度 85vh，自动避让底部安全区 */}
          <div className="bg-white rounded-t-3xl md:rounded-2xl w-full max-w-6xl h-[85vh] md:h-[85vh] shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom-10 md:zoom-in-95">
             
-            {/* 🚀 核心优化：Header 区域！效仿微信/Instagram，把关键操作按钮全部放进头部 */}
-            <div className="px-4 py-3 md:px-5 md:py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50 shrink-0">
+            <div className="px-4 py-3 md:px-5 md:py-4 border-b border-slate-200 bg-white z-30 shrink-0 flex justify-between items-center">
                 <h3 className="font-bold text-slate-800 flex items-center text-sm md:text-base">
                   {step === 'crop' ? <Crop className="w-4 h-4 mr-2 text-indigo-600" /> : <ScanSearch className="w-4 h-4 mr-2 text-violet-600" />} 
                   {step === 'crop' ? '第 1 步：框选图纸' : '第 2 步：核对清单'}
@@ -137,48 +163,45 @@ const SmartDeductModal = ({
                     <button onClick={onClose} className="px-3 md:px-4 py-1.5 rounded-lg text-slate-500 hover:bg-slate-200 text-xs md:text-sm font-medium transition-colors">
                         取消
                     </button>
-                    {/* 只有在裁剪那一步，右上角才会出现确认按钮 */}
                     {step === 'crop' && (
-                        <button onClick={handleConfirmCropOnly} className="px-3 md:px-4 py-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 text-xs md:text-sm font-bold transition-colors shadow-sm flex items-center">
-                            <Crop className="w-3 h-3 md:w-4 md:h-4 mr-1 md:mr-1.5"/> 确认裁剪
+                        <button onClick={handleConfirmCropOnly} className="md:hidden px-3 py-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 text-xs font-bold transition-colors shadow-sm flex items-center">
+                            <Crop className="w-3 h-3 mr-1"/> 确认裁剪
                         </button>
                     )}
                 </div>
             </div>
             
-            {/* 内容区 */}
             <div className="flex flex-col md:flex-row flex-1 overflow-hidden min-h-0 bg-slate-100">
                 
-                {step === 'crop' ? (
-                    // 🌟 纯粹的图纸显示区：现在没有任何按钮会在底部阻挡它了！
-                    <div className="flex-1 flex flex-col overflow-hidden min-h-0">
-                        <div className="shrink-0 p-2 bg-indigo-50 text-indigo-700 text-[10px] md:text-xs font-bold flex items-center justify-center shadow-sm z-10">
-                            <Info className="w-3 h-3 mr-1" /> 提示：请拖拽选框，确保【色号和数量】都在裁剪范围内
+                <div className={`flex flex-col border-b md:border-b-0 md:border-r border-slate-200 min-h-0
+                    ${step === 'crop' ? 'flex-1' : 'h-[30vh] md:h-auto md:flex-1'}`}>
+                    
+                    {step === 'crop' ? (
+                        <div className="flex-1 flex flex-col overflow-hidden min-h-0 relative">
+                            <div className="shrink-0 p-2 bg-indigo-50 text-indigo-700 text-[10px] md:text-xs font-bold flex items-center justify-center shadow-sm z-10">
+                                <Info className="w-3 h-3 mr-1" /> 提示：请拖拽选框，确保【色号和数量】都在裁剪范围内
+                            </div>
+                            
+                            <div className="flex-1 w-full relative overflow-hidden md:overflow-y-auto touch-none md:touch-auto bg-slate-50/50">
+                                <div className="absolute inset-0 md:relative md:inset-auto p-2 md:p-6 flex items-center justify-center md:items-start min-h-full w-full">
+                                    <ReactCrop 
+                                        crop={crop} 
+                                        onChange={c => setCrop(c)} 
+                                        onComplete={c => setCompletedCrop(c)} 
+                                        className="max-w-full max-h-full md:max-h-none flex justify-center"
+                                    >
+                                        <img 
+                                            ref={imgRef} 
+                                            src={initialData.imageSrc} 
+                                            alt="原图" 
+                                            className="block pointer-events-none rounded shadow-sm max-w-full max-h-full md:max-h-none object-contain md:object-top" 
+                                        />
+                                    </ReactCrop>
+                                </div>
+                            </div>
                         </div>
-                        
-                        {/* 图片容器 100% 占满剩余高度，天然缩放，绝对贴合 */}
-                        <div className="flex-1 w-full h-full p-2 md:p-4 overflow-hidden flex items-center justify-center touch-none">
-                            <ReactCrop 
-                                crop={crop} 
-                                onChange={c => setCrop(c)} 
-                                onComplete={c => setCompletedCrop(c)} 
-                                className="flex items-center justify-center" 
-                                style={{ maxWidth: '100%', maxHeight: '100%' }}
-                            >
-                                <img 
-                                    ref={imgRef} 
-                                    src={initialData.imageSrc} 
-                                    alt="原图" 
-                                    style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} 
-                                    className="pointer-events-none rounded shadow-sm block" 
-                                />
-                            </ReactCrop>
-                        </div>
-                    </div>
-                ) : (
-                    <>
-                        {/* 🌟 提取完成后的核对界面（拆分布局保持不变） */}
-                        <div className="flex-1 flex flex-col bg-slate-100 border-b md:border-b-0 md:border-r border-slate-200 min-h-0">
+                    ) : (
+                        <div className="flex flex-col h-full overflow-hidden relative min-h-0">
                             <div className="flex-1 relative overflow-hidden touch-none cursor-move min-h-0 bg-slate-100 flex items-center justify-center p-4">
                                 <div className="absolute top-2 right-2 z-20 flex gap-2">
                                     <button onClick={() => { setStep('crop'); setModalState(prev => ({...prev, hasAnalyzed: false, items: []})); }} className="bg-white/90 backdrop-blur shadow px-3 py-1.5 rounded-lg text-xs font-bold text-indigo-600 hover:bg-white transition-colors">重新裁剪</button>
@@ -191,9 +214,27 @@ const SmartDeductModal = ({
                             </div>
                             <div className="bg-slate-800/80 text-white text-[10px] py-1 text-center shrink-0">参照图例（可双指缩放/拖拽）</div>
                         </div>
+                    )}
+                </div>
 
-                        {/* AI 操作及列表区 */}
-                        <div className="flex-[1.2] md:flex-[1.5] lg:flex-1 flex flex-col bg-white overflow-hidden min-h-0 md:w-[350px]">
+                <div className={`flex flex-col bg-white overflow-hidden min-h-0 
+                    ${step === 'crop' ? 'hidden md:flex md:w-[320px] lg:w-[350px]' : 'flex-1 md:w-[350px] lg:w-[400px]'}`}>
+                    
+                    {step === 'crop' ? (
+                        <div className="flex-1 flex flex-col items-center justify-center p-6 bg-white space-y-6">
+                            <div className="text-center">
+                                <div className="w-16 h-16 bg-indigo-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                                    <Crop className="w-8 h-8 text-indigo-500" />
+                                </div>
+                                <h4 className="font-bold text-slate-800 text-lg mb-2">框选图纸区域</h4>
+                                <p className="text-sm text-slate-500 leading-relaxed">请在左侧拖拽鼠标，框选出包含所需<strong className="text-slate-700">色号</strong>和<strong className="text-slate-700">数量</strong>的图例表格。</p>
+                            </div>
+                            <button onClick={handleConfirmCropOnly} className="w-full bg-indigo-600 text-white rounded-xl py-3.5 text-sm font-bold shadow-lg shadow-indigo-100 hover:bg-indigo-700 transition-colors">
+                                确认裁剪区域
+                            </button>
+                        </div>
+                    ) : (
+                        <div className="flex flex-col h-full min-h-0">
                             {!modalState.hasAnalyzed && !modalState.isLoading && (
                                 <div className="flex-1 p-4 md:p-6 flex flex-col justify-center space-y-5">
                                     <div className="text-center mb-2"><Wand2 className="w-12 h-12 text-indigo-200 mx-auto mb-2" /></div>
@@ -219,13 +260,14 @@ const SmartDeductModal = ({
                                             <input type="text" placeholder="拼豆主题 (选填)" value={modalState.subject} onChange={(e) => setModalState(prev => ({...prev, subject: e.target.value}))} className="w-full bg-transparent text-sm font-medium outline-none" />
                                         </div>
                                         {modalState.items.map((item, index) => {
-                                            const matchedColor = activeColors.find(c => c.id === item.id);
+                                            // 🚀 核心修复 3：渲染时也必须从安全的 221 色卡库 (safeActiveColors) 里取颜色！
+                                            const matchedColor = safeActiveColors.find(c => c && c.id === item.id);
                                             const currentStock = inventory[item.id] || 0;
                                             const isInsufficient = item.id && matchedColor && item.count > 0 && currentStock < item.count;
 
                                             return (
                                                 <div key={index} className={`flex items-center gap-2 p-2 rounded-xl border ${isInsufficient ? 'bg-red-50 border-red-300' : 'bg-white border-slate-200'} shadow-sm`}>
-                                                    <div className="w-8 h-8 rounded border relative overflow-hidden">{matchedColor ? <div className="absolute inset-0" style={{backgroundColor: `rgb(${matchedColor.rgb.join(',')})`}}></div> : <span className="m-auto text-[10px]">?</span>}</div>
+                                                    <div className="w-8 h-8 rounded border relative overflow-hidden">{matchedColor ? <div className="absolute inset-0" style={{backgroundColor: `rgb(${matchedColor.rgb.join(',')})`}}></div> : <span className="m-auto text-[10px] text-slate-400">?</span>}</div>
                                                     <div className="flex-1 flex flex-col">
                                                         <input type="text" value={item.id} onChange={(e) => handleItemChange(index, 'id', e.target.value)} className={`w-full bg-transparent font-bold text-sm uppercase ${isInsufficient ? 'text-red-700' : 'text-slate-800'}`} />
                                                         {isInsufficient && <span className="text-[9px] text-red-500 font-bold mt-0.5"><AlertTriangle className="w-3 h-3 inline mr-0.5" />剩: {currentStock}</span>}
@@ -247,8 +289,8 @@ const SmartDeductModal = ({
                                 </div>
                             )}
                         </div>
-                    </>
-                )}
+                    )}
+                </div>
             </div>
         </div>
     </div>
