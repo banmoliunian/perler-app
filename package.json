@@ -12,9 +12,11 @@
   "dependencies": {
     "@huggingface/transformers": "^4.0.1",
     "@supabase/supabase-js": "^2.99.3",
+    "cropperjs": "^2.1.1",
     "firebase": "^12.10.0",
     "lucide-react": "^0.577.0",
     "react": "^19.2.0",
+    "react-cropper": "^2.3.3",
     "react-dom": "^19.2.0",
     "react-image-crop": "^11.0.10",
     "react-zoom-pan-pinch": "^4.0.3"
