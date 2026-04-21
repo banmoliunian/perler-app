@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
-import { LogOut, LayoutGrid, BookHeart, PackageSearch, PaintBucket, Sparkles, Brush, Globe, RefreshCw, ClipboardList } from 'lucide-react';
+// ✨ 1. 引入 Grid 图标
+import { LogOut, LayoutGrid, BookHeart, PackageSearch, PaintBucket, Sparkles, Brush, Globe, RefreshCw, ClipboardList, Grid } from 'lucide-react';
 
 import { useSupabase } from './hooks/useSupabase';
 import { usePatternGenerator } from './hooks/usePatternGenerator';
@@ -15,6 +16,8 @@ import InventoryTab from './features/Inventory/InventoryTab';
 import DiyTab from './features/DiyBoard/DiyTab';
 import GalleryTab from './features/Gallery/GalleryTab';
 import OrderTab from './features/Order/OrderTab';
+// ✨ 2. 引入 PinBoardTab 组件
+import PinBoardTab from './features/PinBoard/PinBoardTab';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('generator');
@@ -96,7 +99,6 @@ export default function App() {
     isOpen: false, mode: 'exclude', searchQuery: '', tempSelectedColors: [], callback: null
   });
 
-  // 🚀 升级：支持传入 initialColors 用于多选回显
   const openColorPicker = (mode, callback = null, initialColors = []) => {
     setColorPickerConfig({
       isOpen: true, mode, searchQuery: '',
@@ -107,7 +109,6 @@ export default function App() {
 
   const closeColorPicker = () => setColorPickerConfig(prev => ({ ...prev, isOpen: false }));
 
-  // 🚀 升级：新增对 inventory-multi 模式的多选判定逻辑
   const handleColorClick = (colorId) => {
     const { mode, tempSelectedColors, callback } = colorPickerConfig;
     if (mode === 'exclude' || mode === 'inventory-multi') {
@@ -142,13 +143,15 @@ export default function App() {
     );
   }
 
+  // ✨ 3. 在你的导航数组最后追加一项（保持原有结构和属性名完全一致）
   const NAV_TABS = [
     { id: 'generator', icon: LayoutGrid, label: '图纸生成与画板', shortLabel: '图纸' },
     { id: 'diy', icon: Brush, label: 'DIY 自由画板', shortLabel: '画板' },
     { id: 'gallery', icon: Globe, label: '图纸广场', shortLabel: '广场' },
     { id: 'journal', icon: BookHeart, label: '拼豆创作日记', shortLabel: '日记' },
     { id: 'inventory', icon: PackageSearch, label: '云端库存大厅', shortLabel: '库存' },
-    { id: 'order', icon: ClipboardList, label: '接单与算料', shortLabel: '接单' }
+    { id: 'order', icon: ClipboardList, label: '接单与算料', shortLabel: '接单' },
+    { id: 'pinboard', icon: Grid, label: '沉浸拼豆助手', shortLabel: '助手' }
   ];
 
   return (
@@ -281,6 +284,11 @@ export default function App() {
             showToast={showToast}
             setDialog={setDialog}
           />
+        )}
+
+        {/* ✨ 4. 新增 PinBoard 组件的渲染判定 */}
+        {activeTab === 'pinboard' && (
+          <PinBoardTab showToast={showToast} />
         )}
       </main>
 
