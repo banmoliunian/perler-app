@@ -10,19 +10,16 @@ const PinBoardTab = ({ showToast }) => {
     const [rawImageSrc, setRawImageSrc] = useState(null);
     const [boardImageSrc, setBoardImageSrc] = useState(null);
 
-    // AI 模型选择状态
     const [aiProvider, setAiProvider] = useState('qwen');
 
-    // 定位坐标状态：图例与有效图纸
     const [legendTL, setLegendTL] = useState({ x: 5, y: 5 });
     const [legendBR, setLegendBR] = useState({ x: 25, y: 95 });
     const [boardTL, setBoardTL] = useState({ x: 30, y: 5 });
     const [boardBR, setBoardBR] = useState({ x: 95, y: 95 });
 
-    // 用户强制输入的网格绝对长宽
-    const [gridInput, setGridInput] = useState({ cols: '52', rows: '69' });
+    // 🚀 核心改动 1：默认置空长宽输入
+    const [gridInput, setGridInput] = useState({ cols: '', rows: '' });
 
-    // 双重校验数据
     const [legendData, setLegendData] = useState([]); 
     const [boardData, setBoardData] = useState([]);
     const [colorStats, setColorStats] = useState([]);
@@ -45,7 +42,8 @@ const PinBoardTab = ({ showToast }) => {
             setRawImageSrc(event.target.result);
             setLegendTL({ x: 5, y: 5 }); setLegendBR({ x: 25, y: 95 });
             setBoardTL({ x: 30, y: 5 }); setBoardBR({ x: 95, y: 95 });
-            setGridInput({ cols: '52', rows: '69' });
+            // 🚀 重新上传时也要置空
+            setGridInput({ cols: '', rows: '' });
             setLegendData([]); setBoardData([]); setColorStats([]); setActiveColor(null);
             setStep('legend_tl');
         };
@@ -98,7 +96,6 @@ const PinBoardTab = ({ showToast }) => {
             const res = await fetch('/api/analyze-image', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                // 🚀 使用用户选择的模型
                 body: JSON.stringify({ mimeType: 'image/jpeg', base64Raw, aiProvider }) 
             });
             if (!res.ok) throw new Error('API 请求失败');
@@ -107,12 +104,11 @@ const PinBoardTab = ({ showToast }) => {
             setLegendData(parsed.items || []);
             
             if (showToast) showToast(`✅ 成功提取 ${parsed.items?.length || 0} 种清单颜色！`);
-            // 🚀 改动：识别成功后进入确认步骤，而不是直接跳到画板
             setStep('confirm_legend');
         } catch (err) {
             console.error("AI 识别失败:", err);
             if (showToast) showToast("⚠️ AI 识别失败，请重试");
-            setStep('legend_br'); // 识别失败退回图例选取页面
+            setStep('legend_br'); 
         }
     };
 
@@ -135,6 +131,12 @@ const PinBoardTab = ({ showToast }) => {
     };
 
     const processColors = async () => {
+        // 🚀 核心改动 2：增加非空校验，防止空数据崩溃
+        if (!gridInput.cols || !gridInput.rows) {
+            if (showToast) showToast("⚠️ 请先输入图纸的列数和行数");
+            return;
+        }
+
         setStep('processing');
         if (showToast) showToast("⏳ 正在端侧像素级提取色彩...");
         
@@ -143,8 +145,8 @@ const PinBoardTab = ({ showToast }) => {
             totalRows: parseInt(gridInput.rows)
         };
 
-        // 🚀 核心改动：把 AI 提取的图例清单 legendData 作为第三个参数喂给算法！
         const { newBoardData, statsArray } = await extractColorsFromCanvas(boardImgRef.current, localGridParams, legendData);
+        
         setBoardData(newBoardData);
         setColorStats(statsArray);
         
@@ -152,7 +154,7 @@ const PinBoardTab = ({ showToast }) => {
     };
 
     useEffect(() => {
-        if (step !== 'play' || !highlightCanvasRef.current || !gridInput) return;
+        if (step !== 'play' || !highlightCanvasRef.current || !gridInput.cols || !gridInput.rows) return;
         const canvas = highlightCanvasRef.current;
         const ctx = canvas.getContext('2d');
         const img = boardImgRef.current;
@@ -247,7 +249,6 @@ const PinBoardTab = ({ showToast }) => {
                                         </>
                                     )}
 
-                                    {/* 确认阶段保留选框展示，但不允许修改 */}
                                     {step === 'confirm_legend' && (
                                         <>
                                             <div className="absolute bg-violet-500/20 border-2 border-violet-400/50 pointer-events-none z-0"
@@ -275,7 +276,7 @@ const PinBoardTab = ({ showToast }) => {
                         extractAndAnalyzeLegend={extractAndAnalyzeLegend}
                         extractBoardImage={extractBoardImage}
                         processColors={processColors}
-                        aiProvider={aiProvider} setAiProvider={setAiProvider} // 🚀 传入 AI 提供商参数
+                        aiProvider={aiProvider} setAiProvider={setAiProvider} 
                     />
                 </div>
             )}

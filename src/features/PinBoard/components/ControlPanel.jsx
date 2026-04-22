@@ -10,7 +10,6 @@ const ControlPanel = ({
     aiProvider, setAiProvider
 }) => {
 
-    // 1. 精细化标题映射
     const getStepTitle = () => {
         if (step.startsWith('legend_')) return '① 框选图纸边缘清单';
         if (step === 'analyzing_legend') return 'AI 视觉分析中...';
@@ -22,7 +21,6 @@ const ControlPanel = ({
         return '';
     };
 
-    // 2. 双重校验数据融合计算
     const verifyList = useMemo(() => {
         if (step !== 'verify_data') return [];
         const merged = {};
@@ -70,7 +68,6 @@ const ControlPanel = ({
                             )}
                             {step === 'legend_br' && (
                                 <>
-                                    {/* 🚀 新增：大模型选择器 */}
                                     <select 
                                         value={aiProvider} 
                                         onChange={(e) => setAiProvider(e.target.value)}
@@ -114,7 +111,6 @@ const ControlPanel = ({
             {/* ================= 内容区域 ================= */}
             <div className="flex-1 min-h-0 flex flex-col p-2 pb-6 md:p-4 overflow-y-auto overscroll-contain gap-2">
                 
-                {/* 阶段 1/2: 框选模式 (十字探针微调) */}
                 {isSelecting && (
                     <div className="shrink-0 flex flex-col bg-slate-50 p-1.5 md:p-3 rounded-lg border border-slate-100 mt-auto">
                         <span className="text-[9px] md:text-[10px] font-bold text-slate-400 mb-1.5 text-center">像素级微调手柄 (按Shift大步)</span>
@@ -124,7 +120,6 @@ const ControlPanel = ({
                             <button onClick={(e) => nudgeCrosshair(e.shiftKey ? -0.5 : -0.05, 0)} className="flex-1 py-2 bg-slate-50 hover:bg-violet-100 active:bg-violet-200 text-slate-700 rounded flex justify-center"><ChevronLeft className="w-4 h-4 md:w-5 md:h-5"/></button>
                             <button onClick={(e) => nudgeCrosshair(e.shiftKey ? 0.5 : 0.05, 0)} className="flex-1 py-2 bg-slate-50 hover:bg-violet-100 active:bg-violet-200 text-slate-700 rounded flex justify-center"><ChevronRight className="w-4 h-4 md:w-5 md:h-5"/></button>
                         </div>
-                        {/* 手机端由于在头部隐藏了select，放在手柄下面方便切换 */}
                         {step === 'legend_br' && (
                             <div className="mt-2 flex items-center justify-center gap-2 md:hidden">
                                 <span className="text-[10px] text-slate-500">AI模型:</span>
@@ -137,7 +132,6 @@ const ControlPanel = ({
                     </div>
                 )}
 
-                {/* 🚀 新增：阶段 1.5 - AI 提取结果确认面板 */}
                 {step === 'confirm_legend' && (
                     <div className="flex-1 flex flex-col gap-3">
                         <div className="p-3 bg-violet-50 rounded-xl border border-violet-100 flex-1 flex flex-col min-h-0">
@@ -181,22 +175,32 @@ const ControlPanel = ({
                             <div className="flex items-center gap-2 max-w-[200px] mx-auto">
                                 <div className="flex-1 bg-white border border-slate-200 rounded-lg overflow-hidden focus-within:ring-2 ring-violet-400">
                                     <span className="block text-[10px] text-slate-400 text-center pt-1">列(宽)</span>
-                                    <input type="number" min="1" value={gridInput.cols} onChange={(e) => setGridInput(p => ({ ...p, cols: e.target.value }))} className="w-full p-1 pb-2 text-sm font-bold text-center bg-transparent outline-none" />
+                                    {/* 🚀 改动：添加清晰的占位提示 */}
+                                    <input type="number" min="1" placeholder="例如: 50" value={gridInput.cols} onChange={(e) => setGridInput(p => ({ ...p, cols: e.target.value }))} className="w-full p-1 pb-2 text-sm font-bold text-center bg-transparent outline-none placeholder:text-slate-200 placeholder:font-normal" />
                                 </div>
                                 <span className="font-bold text-slate-300">×</span>
                                 <div className="flex-1 bg-white border border-slate-200 rounded-lg overflow-hidden focus-within:ring-2 ring-violet-400">
                                     <span className="block text-[10px] text-slate-400 text-center pt-1">行(高)</span>
-                                    <input type="number" min="1" value={gridInput.rows} onChange={(e) => setGridInput(p => ({ ...p, rows: e.target.value }))} className="w-full p-1 pb-2 text-sm font-bold text-center bg-transparent outline-none" />
+                                    {/* 🚀 改动：添加清晰的占位提示 */}
+                                    <input type="number" min="1" placeholder="例如: 50" value={gridInput.rows} onChange={(e) => setGridInput(p => ({ ...p, rows: e.target.value }))} className="w-full p-1 pb-2 text-sm font-bold text-center bg-transparent outline-none placeholder:text-slate-200 placeholder:font-normal" />
                                 </div>
                             </div>
                         </div>
-                        <button onClick={processColors} className="w-full py-3 md:py-4 bg-violet-600 text-white font-bold rounded-xl shadow-lg hover:bg-violet-700 flex items-center justify-center transition-all active:scale-95">
+                        {/* 🚀 改动：当未输入完毕时置灰按钮并禁用 */}
+                        <button 
+                            onClick={processColors} 
+                            disabled={!gridInput.cols || !gridInput.rows}
+                            className={`w-full py-3 md:py-4 font-bold rounded-xl flex items-center justify-center transition-all active:scale-95 ${
+                                (!gridInput.cols || !gridInput.rows) 
+                                ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none' 
+                                : 'bg-violet-600 text-white hover:bg-violet-700 shadow-lg'
+                            }`}
+                        >
                             <Sparkles className="w-4 h-4 mr-2" /> 开始像素推理
                         </button>
                     </div>
                 )}
 
-                {/* 阶段 4: 双重数据校验比对面板 */}
                 {step === 'verify_data' && (
                     <div className="flex-1 flex flex-col gap-2 min-h-0">
                         <div className="flex items-center justify-between px-1 shrink-0">
@@ -233,7 +237,6 @@ const ControlPanel = ({
                     </div>
                 )}
 
-                {/* 阶段 5: 游玩模式 */}
                 {step === 'play' && (
                     <div className="flex flex-row md:flex-col gap-2 w-max md:w-full h-full pb-4">
                         {colorStats.filter(c => c.id !== 'EMPTY').map(color => (
