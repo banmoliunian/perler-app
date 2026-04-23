@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { MARD_PALETTE } from '../constants/colors';
 
+// 🚀 优化 1：不仅导出 base64，还要导出 Blob 二进制文件，专为 Bucket 上传准备
 const compressImage = (file, maxWidth, quality = 0.7) => {
     return new Promise((resolve, reject) => {
         const objectUrl = URL.createObjectURL(file); 
@@ -20,11 +21,16 @@ const compressImage = (file, maxWidth, quality = 0.7) => {
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, width, height);
 
-            const dataUrl = canvas.toDataURL('image/webp', quality);
-            URL.revokeObjectURL(objectUrl); 
-            
-            const base64Raw = dataUrl.split(',')[1];
-            resolve({ dataUrl, base64Raw, mimeType: 'image/webp' });
+            canvas.toBlob((blob) => {
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                    const dataUrl = reader.result;
+                    const base64Raw = dataUrl.split(',')[1];
+                    resolve({ dataUrl, base64Raw, blob, mimeType: 'image/webp' });
+                };
+                reader.readAsDataURL(blob);
+                URL.revokeObjectURL(objectUrl);
+            }, 'image/webp', quality);
         };
         img.onerror = error => {
             URL.revokeObjectURL(objectUrl);
@@ -32,6 +38,24 @@ const compressImage = (file, maxWidth, quality = 0.7) => {
         };
         img.src = objectUrl;
     });
+};
+
+// 🚀 优化 2：异步并发控制池（防止一次性传 20 张图把 AI 接口打挂或把浏览器卡死）
+const asyncPool = async (poolLimit, array, iteratorFn) => {
+    const ret = [];
+    const executing = [];
+    for (const item of array) {
+        const p = Promise.resolve().then(() => iteratorFn(item, array));
+        ret.push(p);
+        if (poolLimit <= array.length) {
+            const e = p.then(() => executing.splice(executing.indexOf(e), 1));
+            executing.push(e);
+            if (executing.length >= poolLimit) {
+                await Promise.race(executing);
+            }
+        }
+    }
+    return Promise.all(ret);
 };
 
 export const useOrderManagement = (supabase, roomKey, showToast) => {
@@ -43,12 +67,7 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
     const fetchGlobalRevenue = useCallback(async () => {
         if (!supabase || !roomKey) return;
         try {
-            const { data, error } = await supabase
-                .from('perler_orders')
-                .select('revenue')
-                .eq('room_key', roomKey)
-                .eq('status', 'completed');
-                
+            const { data, error } = await supabase.from('perler_orders').select('revenue').eq('room_key', roomKey).eq('status', 'completed');
             if (!error && data) {
                 const total = data.reduce((sum, o) => sum + (Number(o.revenue) || 0), 0);
                 setGlobalRevenue(total);
@@ -62,13 +81,7 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
         if (!supabase || !roomKey) return;
         setIsLoadingOrders(true);
         try {
-            const { data, error } = await supabase
-                .from('perler_orders')
-                .select('*')
-                .eq('room_key', roomKey)
-                .eq('status', activeTab) 
-                .order('created_at', { ascending: false });
-
+            const { data, error } = await supabase.from('perler_orders').select('*').eq('room_key', roomKey).eq('status', activeTab).order('created_at', { ascending: false });
             if (error) throw error;
             setOrders(data || []);
         } catch (error) {
@@ -86,7 +99,10 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
         let completedCount = 0;
         onProgress({ current: 0, total: files.length, fileName: '多线程引擎已启动...', status: 'starting' });
 
-        const processingPromises = files.map(async (file, index) => {
+        // 🚀 核心改动：采用最大并发为 3 的队列去请求大模型
+        const mapFilesWithIndex = files.map((file, index) => ({ file, index }));
+        
+        const unorderedResults = await asyncPool(3, mapFilesWithIndex, async ({ file, index }) => {
             try {
                 const [aiImage, dbThumbnail] = await Promise.all([
                     compressImage(file, 1200, 0.8),
@@ -100,7 +116,6 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
                 });
 
                 if (!response.ok) throw new Error(`API 异常: ${response.status}`);
-                
                 const data = await response.json();
                 
                 let cleaned = (data.result || "[]").replace(/<\|.*?\|>/g, '');
@@ -124,28 +139,55 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
                 });
 
                 completedCount++;
-                onProgress({ current: completedCount, total: files.length, fileName: `正在高速处理... (${completedCount}/${files.length})`, status: 'processing' });
+                onProgress({ current: completedCount, total: files.length, fileName: `正在处理... (${completedCount}/${files.length})`, status: 'processing' });
 
-                return { id: crypto.randomUUID(), name: file.name, image: dbThumbnail.dataUrl, items: validItems, is_completed: false, _originalIndex: index };
+                // 🚀 保存 imagePreview 用于前端预览，保存 imageBlob 用于稍后上传 Bucket
+                return { 
+                    id: crypto.randomUUID(), name: file.name, 
+                    imagePreview: dbThumbnail.dataUrl, imageBlob: dbThumbnail.blob, 
+                    items: validItems, is_completed: false, _originalIndex: index 
+                };
 
             } catch (error) {
                 console.error(`Error analyzing ${file.name}:`, error);
                 completedCount++;
                 onProgress({ current: completedCount, total: files.length, fileName: `处理异常 (${completedCount}/${files.length})`, status: 'error', error: error.message });
-                return { id: crypto.randomUUID(), name: file.name, image: '', items: [], is_completed: false, error: true, _originalIndex: index };
+                return { id: crypto.randomUUID(), name: file.name, imagePreview: '', imageBlob: null, items: [], is_completed: false, error: true, _originalIndex: index };
             }
         });
 
-        const unorderedResults = await Promise.all(processingPromises);
         unorderedResults.sort((a, b) => a._originalIndex - b._originalIndex);
         unorderedResults.forEach(r => delete r._originalIndex);
-
         return unorderedResults;
     };
 
-    // 🚀 核心修改：接收备注和预计发货时间
     const createOrder = async (customerName, subTasks, remarks = '', estimatedShippingTime = '') => {
         if (!supabase || !roomKey) return;
+        
+        showToast("⏳ 正在安全上传图纸...");
+
+        // 🚀 优化 3：把 Blob 上传到 Supabase Bucket，并将图片地址换成真实 URL
+        for (let i = 0; i < subTasks.length; i++) {
+            const task = subTasks[i];
+            if (task.imageBlob) {
+                const filePath = `${roomKey}/${Date.now()}_${task.id}.webp`;
+                // 上传到我们刚建好的 'orders' Bucket
+                const { data, error } = await supabase.storage.from('orders').upload(filePath, task.imageBlob, { contentType: 'image/webp' });
+                
+                if (!error) {
+                    const { data: { publicUrl } } = supabase.storage.from('orders').getPublicUrl(filePath);
+                    task.image = publicUrl; // 存入公开 URL
+                } else {
+                    console.error("Bucket 上传失败:", error);
+                    task.image = ''; 
+                }
+            } else {
+                task.image = task.imagePreview || '';
+            }
+            // ⚠️ 极其重要：在存入数据库前，删掉笨重的预览 Base64 和 Blob 数据，保持数据库极度轻量！
+            delete task.imageBlob;
+            delete task.imagePreview;
+        }
         
         const totalItemsMap = {};
         subTasks.forEach(task => {
@@ -163,11 +205,12 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
             revenue: 0,
             total_items: totalItems,
             sub_tasks: subTasks,
-            remarks: remarks, // 🚀 存入数据库
-            estimated_shipping_time: estimatedShippingTime // 🚀 存入数据库
+            remarks: remarks,
+            estimated_shipping_time: estimatedShippingTime 
         };
 
         try {
+            showToast("⏳ 正在保存订单数据...");
             const { data, error } = await supabase.from('perler_orders').insert([newOrder]).select();
             if (error) throw error;
             
