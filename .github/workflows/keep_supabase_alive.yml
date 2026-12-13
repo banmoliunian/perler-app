@@ -1,18 +1,73 @@
 name: Keep Supabase Alive
-
+# 目的：每 1～2 天对数据库发起一次真实查询，避免 Supabase 免费版
+# 因「7 天内数据库活动不足」被自动暂停。
+#
+# 修复要点（对比旧版）：
+#   1. 表名改为真实存在的 public.perler_inventory（旧版是占位符 your_table_name → 404）
+#   2. 用 --fail-less 的方式显式检查 HTTP 状态码（旧版没有 -f，404 也算成功 → 假绿）
+#   3. 先校验 secrets 是否存在（旧版 secrets 为空时 curl 立即失败，且报错难懂）
+#   4. 频率从「每 3 天」改为「每天」，并加重试（7 天窗口更稳）
+#   5. 不在 ${{ }} 里拼接 URL，改为环境变量，避免引号/空格/换行污染
 on:
   schedule:
-    # 每 3 天运行一次（UTC 时间 0:00）
-    # 建议设置在 7 天限制之内，比如 3-5 天
-    - cron: '0 0 */3 * *'
-  workflow_dispatch: # 允许在 GitHub 界面手动触发测试
-
+    # 每天 UTC 00:00（北京时间 08:00）跑一次
+    # Supabase 判定窗口是 7 天，每天一次留足余量；GitHub 高峰期偶发延迟/丢跑也不会断档
+    - cron: '0 0 * * *'
+  workflow_dispatch: # 允许在 Actions 页面手动触发，用于自测
+permissions:
+  contents: read
 jobs:
   ping_supabase:
     runs-on: ubuntu-latest
     steps:
-      - name: Send keep-alive request
+      - name: 校验 Secrets 是否已配置
+        env:
+          SURL: ${{ secrets.SUPABASE_URL }}
+          SKEY: ${{ secrets.SUPABASE_KEY }}
         run: |
-          curl -X GET "${{ secrets.SUPABASE_URL }}/rest/v1/your_table_name?select=*" \
-          -H "apikey: ${{ secrets.SUPABASE_KEY }}" \
-          -H "Authorization: Bearer ${{ secrets.SUPABASE_KEY }}"
+          set -euo pipefail
+          if [ -z "${SURL}" ] || [ -z "${SKEY}" ]; then
+            echo "::error::缺少 secrets：SUPABASE_URL 或 SUPABASE_KEY 未配置"
+            echo "请到 Settings → Secrets and variables → Actions 添加："
+            echo "  SUPABASE_URL = https://<你的project-ref>.supabase.co"
+            echo "  SUPABASE_KEY = <anon 或 service_role key>"
+            exit 1
+          fi
+          case "${SURL}" in
+            https://*) echo "URL 格式 OK" ;;
+            *) echo "::error::SUPABASE_URL 必须带 https:// 前缀，当前值不是合法 URL"; exit 1 ;;
+          esac
+      - name: 发起真实数据库查询（保活）
+        env:
+          SURL: ${{ secrets.SUPABASE_URL }}
+          SKEY: ${{ secrets.SUPABASE_KEY }}
+        run: |
+          set -euo pipefail
+          BASE="${SURL%/}"                       # 去掉结尾多余的 /
+          URL="${BASE}/rest/v1/perler_inventory?select=room_key&limit=1"
+          echo "GET ${URL}"
+          CODE=$(curl -sS -o /tmp/resp.txt -w '%{http_code}' \
+            --max-time 20 \
+            --retry 3 --retry-delay 5 --retry-connrefused \
+            "${URL}" \
+            -H "apikey: ${SKEY}" \
+            -H "Authorization: Bearer ${SKEY}")
+          echo "HTTP ${CODE}"
+          cat /tmp/resp.txt; echo
+          case "${CODE}" in
+            200)
+              echo "✅ 保活成功：数据库已收到一次真实查询"
+              ;;
+            401|403)
+              echo "::error::Key 无效，或被 RLS 拒绝（请检查 SUPABASE_KEY 是否正确、表策略是否允许该角色读取）"
+              exit 1
+              ;;
+            404)
+              echo "::error::表 public.perler_inventory 不存在（若改名了，请同步修改本文件里的表名）"
+              exit 1
+              ;;
+            *)
+              echo "::error::非预期状态码 ${CODE}，请求未真正落到数据库"
+              exit 1
+              ;;
+          esac
