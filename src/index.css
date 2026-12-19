@@ -2,12 +2,46 @@
 @import "tw-animate-css";
 
 /* =========================================================
-   设计令牌：7 个 Tab 共用一套「主色 + 语义色」，
-   新页面请直接用这些语义名，而不是再挑一个色系。
+   主题：纸墨（Paper & Ink）
+   ---------------------------------------------------------
+   做法是「换令牌，不改类名」：
+     · 中性色 —— 把 slate 色阶整组换成暖灰（纸感）
+     · 主色   —— 把 indigo 色阶整组换成墨绿（和 DIY 画板同一支）
+     · 白      —— 纯白换成暖白，卡片和画板底色才是一张纸
+   这样 7 个 Tab 里几百处 bg-slate-50 / text-indigo-600 / bg-white
+   一处都不用动；要回退，删掉这三段重映射即可。
    ========================================================= */
 @theme {
   --font-sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
 
+  /* 中性：暖灰（纸） */
+  --color-slate-50: #f5f1e8;
+  --color-slate-100: #f1ece2;
+  --color-slate-200: #ded6c6;
+  --color-slate-300: #cabfa8;
+  --color-slate-400: #9a917f;
+  --color-slate-500: #6e675a;
+  --color-slate-600: #524c40;
+  --color-slate-700: #454034;
+  --color-slate-800: #2c2820;
+  --color-slate-900: #1c1914;
+
+  /* 主色：墨绿（与 public/diy 画板同一支） */
+  --color-indigo-50: #edf4f1;
+  --color-indigo-100: #d8e9e3;
+  --color-indigo-200: #b6d6cc;
+  --color-indigo-300: #8fbdb0;
+  --color-indigo-400: #5c9c8b;
+  --color-indigo-500: #3d8270;
+  --color-indigo-600: #2e6f5e;
+  --color-indigo-700: #235748;
+  --color-indigo-800: #1d463a;
+  --color-indigo-900: #16382e;
+
+  /* 纸面比纯白暖一点，卡片与画板才同源 */
+  --color-white: #fffdf8;
+
+  /* 语义别名：以后新代码用 brand-*，别再纠结用哪个色系 */
   --color-brand-50: var(--color-indigo-50);
   --color-brand-100: var(--color-indigo-100);
   --color-brand-200: var(--color-indigo-200);
