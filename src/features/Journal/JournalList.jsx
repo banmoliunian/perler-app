@@ -96,7 +96,7 @@ const JournalList = ({
                   <img src={entry.patternImage} alt="图纸" className="max-h-full object-contain mix-blend-multiply" />
                 </div>
                 <div className="w-1/2 bg-slate-100 relative">
-                  <span className="absolute top-1 left-1 md:top-2 md:left-2 bg-violet-500/90 text-white text-[9px] md:text-[10px] font-bold px-1.5 py-0.5 md:px-2 md:py-1 rounded backdrop-blur-sm z-10 shadow-sm">成品照</span>
+                  <span className="absolute top-1 left-1 md:top-2 md:left-2 bg-indigo-500/90 text-white text-[9px] md:text-[10px] font-bold px-1.5 py-0.5 md:px-2 md:py-1 rounded backdrop-blur-sm z-10 shadow-sm">成品照</span>
                   <img src={entry.finishedImage} alt="成品" className="w-full h-full object-cover" />
                 </div>
               </div>

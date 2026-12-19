@@ -10,13 +10,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@huggingface/transformers": "^4.0.1",
     "@supabase/supabase-js": "^2.99.3",
-    "cropperjs": "^2.1.1",
-    "firebase": "^12.10.0",
     "lucide-react": "^0.577.0",
     "react": "^19.2.0",
-    "react-cropper": "^2.3.3",
     "react-dom": "^19.2.0",
     "react-image-crop": "^11.0.10",
     "react-zoom-pan-pinch": "^4.0.3"
@@ -36,6 +32,7 @@
     "globals": "^16.5.0",
     "postcss": "^8.5.8",
     "tailwindcss": "^4.2.2",
+    "tw-animate-css": "^1.5.0",
     "vite": "^8.0.0-beta.13",
     "vite-plugin-pwa": "^1.2.0"
   },

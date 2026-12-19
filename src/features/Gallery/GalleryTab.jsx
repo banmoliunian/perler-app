@@ -116,12 +116,12 @@ export default function GalleryTab({ supabase, roomKey, showToast, onSwitchToDiy
 
     return (
         <div className="animate-in fade-in duration-300 relative min-h-[60vh]">
-            <div className="flex flex-col md:flex-row justify-between items-center mb-6 md:mb-8 bg-white p-4 md:p-6 rounded-2xl md:rounded-3xl shadow-sm border border-slate-200 relative overflow-hidden">
+            <div className="flex flex-col md:flex-row justify-between items-center mb-6 md:mb-8 bg-white p-4 md:p-6 rounded-2xl md:rounded-2xl shadow-sm border border-slate-200 relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-50 rounded-full -mr-10 -mt-10 blur-xl"></div>
                 <div className="absolute bottom-0 left-0 w-24 h-24 bg-purple-50 rounded-full -ml-8 -mb-8 blur-lg opacity-80"></div>
                 
                 <div className="flex items-center gap-3 relative z-10">
-                    <div className="bg-gradient-to-br from-indigo-500 to-purple-600 p-2.5 md:p-3 rounded-xl shadow-lg shadow-indigo-200 transform rotate-[-2deg]">
+                    <div className="bg-gradient-to-br from-indigo-500 to-indigo-600 p-2.5 md:p-3 rounded-xl shadow-lg shadow-indigo-200 transform rotate-[-2deg]">
                         <Globe className="w-6 h-6 md:w-7 md:h-7 text-white" />
                     </div>
                     <div>
@@ -137,7 +137,7 @@ export default function GalleryTab({ supabase, roomKey, showToast, onSwitchToDiy
             </div>
 
             {isOffline ? (
-                 <div className="text-center py-20 bg-white rounded-3xl border border-rose-200 border-dashed animate-in fade-in">
+                 <div className="text-center py-20 bg-white rounded-2xl border border-rose-200 border-dashed animate-in fade-in">
                     <X className="w-12 h-12 text-rose-300 mx-auto mb-4" />
                     <h3 className="text-lg font-bold text-rose-600">广场已锁定</h3>
                     <p className="text-sm text-rose-400 mt-2 max-w-xs mx-auto">当前处于离线模式，连接云端后即可访问丰富的图纸资源</p>
@@ -148,7 +148,7 @@ export default function GalleryTab({ supabase, roomKey, showToast, onSwitchToDiy
                     <p className="text-slate-500 font-medium tracking-widest animate-pulse">正在连接云端广场...</p>
                 </div>
             ) : galleryItems.length === 0 ? (
-                <div className="text-center py-20 bg-white rounded-3xl border border-slate-200 border-dashed animate-in fade-in zoom-in-95">
+                <div className="text-center py-20 bg-white rounded-2xl border border-slate-200 border-dashed animate-in fade-in zoom-in-95">
                     <Sparkles className="w-12 h-12 text-slate-300 mx-auto mb-4" />
                     <h3 className="text-lg font-bold text-slate-600">广场还是空的</h3>
                     <p className="text-sm text-slate-400 mt-2">快去 DIY 画板发布你的第一幅杰作吧！</p>

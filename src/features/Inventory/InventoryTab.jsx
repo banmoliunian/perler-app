@@ -111,7 +111,7 @@ const InventoryTab = ({
     return (
         <div className="space-y-6 md:space-y-8 animate-in fade-in duration-300">
             <div className="bg-white p-4 md:p-6 rounded-xl md:rounded-2xl shadow-sm border border-slate-200 relative overflow-hidden space-y-4">
-                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-400 via-emerald-400 to-amber-400"></div>
+                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-500 via-indigo-500 to-indigo-600"></div>
                 
                 <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
                    <div>
@@ -133,7 +133,7 @@ const InventoryTab = ({
                     <div className="flex flex-col md:flex-row gap-3">
                         
                         {/* 模块 1: 智能扣减 */}
-                        <label className="flex-1 flex justify-center items-center gap-2 bg-gradient-to-r from-indigo-50 to-violet-50 p-2.5 rounded-xl border border-indigo-200 shadow-sm cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition-all">
+                        <label className="flex-1 flex justify-center items-center gap-2 bg-indigo-50 p-2.5 rounded-xl border border-indigo-200 shadow-sm cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition-all">
                            <ScanSearch className="w-4 h-4 md:w-5 md:h-5 text-indigo-600" />
                            <span className="text-xs md:text-sm font-bold text-indigo-800">上传图纸智能扣减</span>
                            <input type="file" className="hidden" accept="image/*" onChange={handleSmartDeductUpload} />
@@ -183,11 +183,11 @@ const InventoryTab = ({
                            <button onClick={handleReplenish} className="w-full md:w-auto bg-emerald-600 text-white px-4 py-1.5 rounded text-xs md:text-sm font-bold hover:bg-emerald-700 transition-colors shadow-sm shrink-0 mt-2 md:mt-0">补充</button>
                         </div>
 
-                        <div className="flex-1 flex flex-wrap md:flex-nowrap items-center gap-2 bg-blue-50 p-2.5 rounded-xl border border-blue-200 shadow-sm min-w-min">
-                           <span className="text-xs md:text-sm font-bold text-blue-800 flex items-center w-full md:w-auto shrink-0 mb-1 md:mb-0"><Settings className="w-4 h-4 mr-1"/> 数量校正:</span>
+                        <div className="flex-1 flex flex-wrap md:flex-nowrap items-center gap-2 bg-indigo-50 p-2.5 rounded-xl border border-indigo-200 shadow-sm min-w-min">
+                           <span className="text-xs md:text-sm font-bold text-indigo-800 flex items-center w-full md:w-auto shrink-0 mb-1 md:mb-0"><Settings className="w-4 h-4 mr-1"/> 数量校正:</span>
                            
                            <div className="flex-1 min-w-[120px] md:min-w-[100px] relative flex items-center">
-                               <input type="text" placeholder="多色号(如A1 B2)" value={correctId} onChange={e=>setCorrectId(e.target.value.toUpperCase())} className="w-full border border-blue-300 px-2 py-1.5 pr-8 text-xs md:text-sm font-bold text-slate-700 uppercase rounded focus:outline-none focus:ring-2 focus:ring-blue-400 bg-white" />
+                               <input type="text" placeholder="多色号(如A1 B2)" value={correctId} onChange={e=>setCorrectId(e.target.value.toUpperCase())} className="w-full border border-indigo-300 px-2 py-1.5 pr-8 text-xs md:text-sm font-bold text-slate-700 uppercase rounded focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white" />
                                <button 
                                   onClick={() => {
                                       const currentIds = correctId.split(/[,，\s]+/).filter(Boolean);
@@ -195,16 +195,16 @@ const InventoryTab = ({
                                           setCorrectId(selectedIds.join(' '));
                                       }, currentIds);
                                   }} 
-                                  className="absolute right-1 p-1.5 text-blue-600 hover:bg-blue-100 rounded transition-colors" 
+                                  className="absolute right-1 p-1.5 text-indigo-600 hover:bg-indigo-100 rounded transition-colors" 
                                   title="从色板多选"
                                >
                                    <Palette className="w-3.5 h-3.5" />
                                </button>
                            </div>
 
-                           <span className="text-blue-600 text-xs font-bold shrink-0">=</span>
-                           <input type="number" placeholder="数量" value={correctAmount} onChange={e=>setCorrectAmount(Number(e.target.value))} className="w-16 md:w-20 border border-blue-300 px-2 py-1.5 text-xs md:text-sm font-bold text-slate-700 rounded focus:outline-none focus:ring-2 focus:ring-blue-400 bg-white shrink-0" />
-                           <button onClick={handleSetSpecificStock} className="w-full md:w-auto bg-blue-600 text-white px-4 py-1.5 rounded text-xs md:text-sm font-bold hover:bg-blue-700 transition-colors shadow-sm shrink-0 mt-2 md:mt-0">校正</button>
+                           <span className="text-indigo-600 text-xs font-bold shrink-0">=</span>
+                           <input type="number" placeholder="数量" value={correctAmount} onChange={e=>setCorrectAmount(Number(e.target.value))} className="w-16 md:w-20 border border-indigo-300 px-2 py-1.5 text-xs md:text-sm font-bold text-slate-700 rounded focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white shrink-0" />
+                           <button onClick={handleSetSpecificStock} className="w-full md:w-auto bg-indigo-600 text-white px-4 py-1.5 rounded text-xs md:text-sm font-bold hover:bg-indigo-700 transition-colors shadow-sm shrink-0 mt-2 md:mt-0">校正</button>
                         </div>
                     </div>
                 </div>

@@ -157,7 +157,7 @@ const JournalForm = ({
 
   return (
     <div className="bg-white p-4 md:p-6 rounded-xl md:rounded-2xl shadow-md border border-slate-200 relative overflow-hidden animate-in zoom-in-95 duration-200">
-      <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-400 to-violet-500"></div>
+      <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-400 to-indigo-500"></div>
       <h2 className="text-lg md:text-xl font-bold text-slate-800 mb-4 md:mb-6 flex items-center">
         <Camera className="w-5 h-5 md:w-6 md:h-6 mr-2 text-indigo-500" />
         {isManualEntry ? '记录拼豆作品' : '记录新完成的拼豆'}
@@ -277,7 +277,7 @@ const JournalForm = ({
         <button 
           onClick={submitJournalEntry}
           disabled={!formFinishedImg || !draftPattern || isSubmitting}
-          className="w-full sm:w-auto px-8 py-2.5 md:py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 text-white font-medium hover:from-indigo-600 hover:to-violet-700 shadow-md shadow-indigo-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center text-sm md:text-base"
+          className="w-full sm:w-auto px-8 py-2.5 md:py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-indigo-600 text-white font-medium hover:from-indigo-600 hover:to-indigo-700 shadow-md shadow-indigo-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center text-sm md:text-base"
         >
           {isSubmitting ? (
              <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> 上传保存中...</>

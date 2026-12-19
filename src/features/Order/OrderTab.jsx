@@ -391,7 +391,7 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
 
                         <div className="p-4 md:p-5 border-t border-slate-200 bg-white flex justify-end gap-3 shrink-0 shadow-[0_-10px_15px_-3px_rgba(0,0,0,0.05)] z-10 pb-safe">
                             <button onClick={() => setIsCreateModalOpen(false)} disabled={isCreatingOrder} className="px-5 py-3 bg-slate-100 text-slate-700 rounded-xl hover:bg-slate-200 text-sm font-bold transition-colors disabled:opacity-50 w-full md:w-auto">取消放弃</button>
-                            <button onClick={handleConfirmCreate} disabled={tempSubTasks.length === 0 || !!analyzeProgress || isCreatingOrder} className="w-full md:min-w-[160px] px-5 py-3 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-xl font-bold hover:from-indigo-700 hover:to-violet-700 disabled:opacity-50 disabled:from-indigo-400 disabled:to-violet-400 shadow-lg text-sm flex items-center justify-center">
+                            <button onClick={handleConfirmCreate} disabled={tempSubTasks.length === 0 || !!analyzeProgress || isCreatingOrder} className="w-full md:min-w-[160px] px-5 py-3 bg-gradient-to-r from-indigo-500 to-indigo-600 text-white rounded-xl font-bold hover:from-indigo-700 hover:to-indigo-700 disabled:opacity-50 disabled:from-indigo-400 disabled:to-indigo-400 shadow-lg text-sm flex items-center justify-center">
                                 {isCreatingOrder ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> 建单中...</> : '校对无误，确认建单'}
                             </button>
                         </div>

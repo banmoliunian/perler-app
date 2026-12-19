@@ -157,7 +157,7 @@ const ImageCropper = ({ src, onCrop, onCancel }) => {
         <button onClick={onCancel} className="flex-1 py-3.5 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 font-bold transition-colors text-sm md:text-base">
             放弃更改
         </button>
-        <button onClick={handleConfirm} className="flex-[2] py-3.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 text-white hover:from-indigo-600 hover:to-violet-700 font-bold shadow-lg shadow-indigo-500/30 transition-all text-sm md:text-base">
+        <button onClick={handleConfirm} className="flex-[2] py-3.5 rounded-xl bg-gradient-to-r from-indigo-500 to-indigo-600 text-white hover:from-indigo-600 hover:to-indigo-700 font-bold shadow-lg shadow-indigo-500/30 transition-all text-sm md:text-base">
             确认裁剪
         </button>
       </div>

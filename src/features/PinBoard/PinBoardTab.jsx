@@ -195,10 +195,10 @@ const PinBoardTab = ({ showToast }) => {
         <div className="animate-in fade-in flex flex-col h-[82dvh] md:h-[85vh]">
             {step === 'upload' ? (
                 <div className="flex-1 flex flex-col items-center justify-center p-6 bg-white rounded-2xl border border-slate-200">
-                    <label className="w-full max-w-2xl h-64 border-3 border-dashed border-violet-200 rounded-3xl bg-violet-50/50 hover:bg-violet-50 hover:border-violet-400 cursor-pointer flex flex-col items-center justify-center transition-all">
+                    <label className="w-full max-w-2xl h-64 border-[3px] border-dashed border-indigo-200 rounded-2xl bg-indigo-50/50 hover:bg-indigo-50 hover:border-indigo-400 cursor-pointer flex flex-col items-center justify-center transition-all">
                         <input type="file" className="hidden" accept="image/*" onChange={handleImageUpload} />
-                        <UploadCloud className="w-12 h-12 text-violet-500 mb-4" />
-                        <h3 className="text-lg font-bold text-violet-900">点击上传拼豆图纸</h3>
+                        <UploadCloud className="w-12 h-12 text-indigo-500 mb-4" />
+                        <h3 className="text-lg font-bold text-indigo-900">点击上传拼豆图纸</h3>
                     </label>
                 </div>
             ) : (
@@ -225,9 +225,9 @@ const PinBoardTab = ({ showToast }) => {
 
                                     {isSelecting && (
                                         <>
-                                            <div className="absolute top-0 bottom-0 border-l border-violet-400 shadow-[0_0_2px_#fff]" style={{ left: `${currentPos.x}%` }} />
-                                            <div className="absolute left-0 right-0 border-t border-violet-400 shadow-[0_0_2px_#fff]" style={{ top: `${currentPos.y}%` }} />
-                                            <div className="absolute w-10 h-10 border-2 border-white rounded-full -translate-x-1/2 -translate-y-1/2 bg-violet-500/30 pointer-events-none z-10" style={{ left: `${currentPos.x}%`, top: `${currentPos.y}%` }} />
+                                            <div className="absolute top-0 bottom-0 border-l border-indigo-400 shadow-[0_0_2px_#fff]" style={{ left: `${currentPos.x}%` }} />
+                                            <div className="absolute left-0 right-0 border-t border-indigo-400 shadow-[0_0_2px_#fff]" style={{ top: `${currentPos.y}%` }} />
+                                            <div className="absolute w-10 h-10 border-2 border-white rounded-full -translate-x-1/2 -translate-y-1/2 bg-indigo-500/30 pointer-events-none z-10" style={{ left: `${currentPos.x}%`, top: `${currentPos.y}%` }} />
 
                                             {(step === 'legend_br' || step === 'board_br') && (() => {
                                                 const lockedTL = step === 'legend_br' ? legendTL : boardTL;
@@ -235,7 +235,7 @@ const PinBoardTab = ({ showToast }) => {
                                                     <>
                                                         <div className="absolute w-4 h-4 bg-emerald-500 border-2 border-white rounded-full -translate-x-1/2 -translate-y-1/2 shadow-[0_0_8px_rgba(16,185,129,0.8)] pointer-events-none z-20 animate-pulse"
                                                             style={{ left: `${lockedTL.x}%`, top: `${lockedTL.y}%` }} />
-                                                        <div className="absolute bg-violet-500/20 border-2 border-violet-400/50 pointer-events-none z-0"
+                                                        <div className="absolute bg-indigo-500/20 border-2 border-indigo-400/50 pointer-events-none z-0"
                                                             style={{
                                                                 left: `${Math.min(lockedTL.x, currentPos.x)}%`,
                                                                 top: `${Math.min(lockedTL.y, currentPos.y)}%`,
@@ -250,7 +250,7 @@ const PinBoardTab = ({ showToast }) => {
 
                                     {step === 'confirm_legend' && (
                                         <>
-                                            <div className="absolute bg-violet-500/20 border-2 border-violet-400/50 pointer-events-none z-0"
+                                            <div className="absolute bg-indigo-500/20 border-2 border-indigo-400/50 pointer-events-none z-0"
                                                 style={{
                                                     left: `${Math.min(legendTL.x, legendBR.x)}%`, top: `${Math.min(legendTL.y, legendBR.y)}%`,
                                                     width: `${Math.abs(legendBR.x - legendTL.x)}%`, height: `${Math.abs(legendBR.y - legendTL.y)}%`

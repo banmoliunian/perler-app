@@ -98,9 +98,9 @@ const InventoryLogsModal = ({
                             
                             if (log.action_type === '全初始化') { icon = <RefreshCw className="w-4 h-4 text-amber-500"/>; bgClass = "bg-amber-50 border-amber-200"; } 
                             else if (log.action_type === '内部扣减') { icon = <Wand2 className="w-4 h-4 text-indigo-500"/>; bgClass = "bg-indigo-50 border-indigo-200"; } 
-                            else if (log.action_type === '智能扣减' || log.action_type === '智能扣件') { icon = <ScanSearch className="w-4 h-4 text-violet-500"/>; bgClass = "bg-violet-50 border-violet-200"; } 
+                            else if (log.action_type === '智能扣减' || log.action_type === '智能扣件') { icon = <ScanSearch className="w-4 h-4 text-indigo-500"/>; bgClass = "bg-indigo-50 border-indigo-200"; } 
                             else if (log.action_type === '快速补货') { icon = <PlusCircle className="w-4 h-4 text-emerald-500"/>; bgClass = "bg-emerald-50 border-emerald-200"; } 
-                            else if (log.action_type === '数量校正') { icon = <Settings className="w-4 h-4 text-blue-500"/>; bgClass = "bg-blue-50 border-blue-200"; } 
+                            else if (log.action_type === '数量校正') { icon = <Settings className="w-4 h-4 text-indigo-500"/>; bgClass = "bg-indigo-50 border-indigo-200"; } 
                             else if (log.action_type === '撤销操作' || log.action_type === 'UNDO') { icon = <Undo className="w-4 h-4 text-rose-500"/>; bgClass = "bg-rose-50 border-rose-200"; }
 
                             return (

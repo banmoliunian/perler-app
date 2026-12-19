@@ -153,7 +153,7 @@ const SmartDeductModal = ({
             
             <div className="px-4 py-3 md:px-5 md:py-4 border-b border-slate-200 bg-white z-30 shrink-0 flex justify-between items-center">
                 <h3 className="font-bold text-slate-800 flex items-center text-sm md:text-base">
-                  {step === 'crop' ? <Crop className="w-4 h-4 mr-2 text-indigo-600" /> : <ScanSearch className="w-4 h-4 mr-2 text-violet-600" />} 
+                  {step === 'crop' ? <Crop className="w-4 h-4 mr-2 text-indigo-600" /> : <ScanSearch className="w-4 h-4 mr-2 text-indigo-600" />} 
                   {step === 'crop' ? '第 1 步：框选图纸' : '第 2 步：核对清单'}
                 </h3>
                 <div className="flex gap-2 items-center">

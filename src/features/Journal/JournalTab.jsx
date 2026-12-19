@@ -107,7 +107,7 @@ const JournalTab = ({
                          <p className="text-white/80 text-xs mb-3 flex items-center">
                             <AlertCircle className="w-3.5 h-3.5 mr-1" /> 手机用户如无法下载，请长按图片保存
                          </p>
-                         <button onClick={triggerDownload} className="w-full max-w-[360px] bg-gradient-to-r from-indigo-500 to-violet-600 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-indigo-500/30 hover:-translate-y-0.5 transition-all flex items-center justify-center text-sm md:text-base shrink-0">
+                         <button onClick={triggerDownload} className="w-full max-w-[360px] bg-gradient-to-r from-indigo-500 to-indigo-600 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-indigo-500/30 hover:-translate-y-0.5 transition-all flex items-center justify-center text-sm md:text-base shrink-0">
                             <Download className="w-5 h-5 mr-2" /> 立即下载海报
                          </button>
                      </div>

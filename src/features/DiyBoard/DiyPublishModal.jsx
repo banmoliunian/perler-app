@@ -8,11 +8,11 @@ const DiyPublishModal = ({
 
     return (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-[5000] animate-in fade-in">
-            <div className="bg-white w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95">
-                <div className="bg-pink-50 px-6 py-5 border-b border-pink-100 flex justify-between items-center relative overflow-hidden">
-                    <div className="absolute top-0 right-0 w-24 h-24 bg-pink-500/10 rounded-full blur-2xl -mr-10 -mt-10"></div>
-                    <h3 className="font-black text-pink-900 text-lg relative z-10 flex items-center">
-                        <Globe className="w-5 h-5 mr-2 text-pink-500" /> 发布到图纸广场
+            <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95">
+                <div className="bg-indigo-50 px-6 py-5 border-b border-indigo-100 flex justify-between items-center relative overflow-hidden">
+                    <div className="absolute top-0 right-0 w-24 h-24 bg-indigo-500/10 rounded-full blur-2xl -mr-10 -mt-10"></div>
+                    <h3 className="font-black text-indigo-900 text-lg relative z-10 flex items-center">
+                        <Globe className="w-5 h-5 mr-2 text-indigo-500" /> 发布到图纸广场
                     </h3>
                     <button onClick={onClose} disabled={isPublishing} className="text-slate-400 hover:text-slate-600 relative z-10 disabled:opacity-50"><X className="w-5 h-5"/></button>
                 </div>
@@ -32,7 +32,7 @@ const DiyPublishModal = ({
                             onChange={e => setPublishForm({...publishForm, title: e.target.value})}
                             disabled={isPublishing}
                             placeholder="给作品起个响亮的标题"
-                            className="w-full bg-slate-50 border border-slate-200 px-4 py-2.5 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-pink-400 focus:bg-white transition-all disabled:bg-slate-100"
+                            className="w-full bg-slate-50 border border-slate-200 px-4 py-2.5 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:bg-white transition-all disabled:bg-slate-100"
                         />
                     </div>
                     <div>
@@ -43,7 +43,7 @@ const DiyPublishModal = ({
                             onChange={e => setPublishForm({...publishForm, author: e.target.value})}
                             disabled={isPublishing}
                             placeholder="您想在广场展示的署名"
-                            className="w-full bg-slate-50 border border-slate-200 px-4 py-2.5 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-pink-400 focus:bg-white transition-all disabled:bg-slate-100"
+                            className="w-full bg-slate-50 border border-slate-200 px-4 py-2.5 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:bg-white transition-all disabled:bg-slate-100"
                         />
                     </div>
                 </div>
@@ -53,7 +53,7 @@ const DiyPublishModal = ({
                     <button 
                         onClick={handlePublish}
                         disabled={isPublishing || totalBeads === 0}
-                        className="flex-1 py-3 bg-pink-600 text-white rounded-xl font-bold text-sm shadow-md shadow-pink-200 hover:bg-pink-700 transition-all flex justify-center items-center disabled:opacity-50"
+                        className="flex-1 py-3 bg-indigo-600 text-white rounded-xl font-bold text-sm shadow-md shadow-indigo-200 hover:bg-indigo-700 transition-all flex justify-center items-center disabled:opacity-50"
                     >
                         {isPublishing ? <><Loader2 className="w-4 h-4 mr-2 animate-spin"/>发布中...</> : '确认发布'}
                     </button>

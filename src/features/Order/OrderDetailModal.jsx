@@ -180,7 +180,7 @@ const OrderDetailModal = ({
                     <div className="w-full lg:w-[40%] border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col shrink-0 lg:shrink lg:min-h-0 bg-white">
                         {order.status === 'completed' ? (
                             <div className="h-full flex flex-col items-center justify-center p-4 md:p-6 bg-emerald-50/40">
-                                <div className="bg-white p-5 md:p-8 rounded-3xl shadow-sm border border-emerald-100 flex flex-col items-center text-center w-full max-w-sm">
+                                <div className="bg-white p-5 md:p-8 rounded-2xl shadow-sm border border-emerald-100 flex flex-col items-center text-center w-full max-w-sm">
                                     <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mb-4">
                                         <CheckCircle2 className="w-8 h-8 text-emerald-500" />
                                     </div>

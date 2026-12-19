@@ -254,7 +254,7 @@ const GeneratorTab = ({
 
             {/* --- 左侧设置栏 --- */}
             <div className="lg:col-span-1 bg-white p-4 md:p-5 rounded-xl md:rounded-2xl shadow-sm border border-slate-200 h-fit relative overflow-hidden flex flex-col gap-6">
-                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-400 to-violet-400"></div>
+                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-400 to-indigo-500"></div>
 
                 {/* 1. 照片上传与裁剪 */}
                 <div>
@@ -517,7 +517,7 @@ const GeneratorTab = ({
 
             {/* --- 右侧工作区 (画板画布) --- */}
             <div className="lg:col-span-3 bg-white p-3 md:p-5 rounded-xl md:rounded-2xl shadow-sm border border-slate-200 min-h-[400px] md:min-h-[500px] flex flex-col relative overflow-hidden">
-                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-400 to-violet-400"></div>
+                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-400 to-indigo-500"></div>
 
                 <div className="flex flex-col mb-3 md:mb-4 shrink-0 gap-2 relative">
 

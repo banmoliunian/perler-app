@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, lazy, Suspense } from 'react';
 // ✨ 1. 引入 Grid 图标
 import { LogOut, LayoutGrid, BookHeart, PackageSearch, PaintBucket, Sparkles, Brush, Globe, RefreshCw, ClipboardList, Grid } from 'lucide-react';
 
@@ -10,14 +10,21 @@ import ConfirmDialog from './components/common/ConfirmDialog';
 import ImageCropper from './components/common/ImageCropper';
 import ColorPickerModal from './components/common/ColorPickerModal';
 
-import GeneratorTab from './features/Generator/GeneratorTab';
-import JournalTab from './features/Journal/JournalTab';
-import InventoryTab from './features/Inventory/InventoryTab';
-import DiyTab from './features/DiyBoard/DiyTab';
-import GalleryTab from './features/Gallery/GalleryTab';
-import OrderTab from './features/Order/OrderTab';
-// ✨ 2. 引入 PinBoardTab 组件
-import PinBoardTab from './features/PinBoard/PinBoardTab';
+// 七个 Tab 按需加载：首屏不再把库存/接单/广场的代码一起下载
+const GeneratorTab = lazy(() => import('./features/Generator/GeneratorTab'));
+const JournalTab = lazy(() => import('./features/Journal/JournalTab'));
+const InventoryTab = lazy(() => import('./features/Inventory/InventoryTab'));
+const DiyTab = lazy(() => import('./features/DiyBoard/DiyTab'));
+const GalleryTab = lazy(() => import('./features/Gallery/GalleryTab'));
+const OrderTab = lazy(() => import('./features/Order/OrderTab'));
+const PinBoardTab = lazy(() => import('./features/PinBoard/PinBoardTab'));
+
+const TabFallback = () => (
+  <div className="flex flex-col items-center justify-center py-24 text-slate-400">
+    <RefreshCw className="w-5 h-5 animate-spin mb-2" />
+    <span className="text-xs font-bold tracking-wide">正在加载…</span>
+  </div>
+);
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('generator');
@@ -129,7 +136,7 @@ export default function App() {
     return (
       <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
         <Toast message={toastMsg} />
-        <div className="bg-white p-8 rounded-3xl shadow-2xl w-full max-w-md animate-in fade-in zoom-in-95">
+        <div className="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-md animate-in fade-in zoom-in-95">
           <div className="flex justify-center mb-6"><PaintBucket className="w-16 h-16 text-indigo-600" /></div>
           <h1 className="text-2xl font-black text-center text-slate-800 mb-2">半墨の拼豆工作台</h1>
           <p className="text-slate-500 text-center text-sm mb-8">私有云端数据同步 • 智能图像解析</p>
@@ -213,6 +220,7 @@ export default function App() {
       </header>
 
       <main className={`flex-1 max-w-7xl mx-auto w-full p-4 sm:p-6 lg:p-8 relative ${isBottomNavHidden ? 'pb-4' : 'pb-20 md:pb-8'}`}>
+        <Suspense fallback={<TabFallback />}>
         {activeTab === 'generator' && (
           <GeneratorTab
             generatorHook={generatorHook}
@@ -290,6 +298,7 @@ export default function App() {
         {activeTab === 'pinboard' && (
           <PinBoardTab showToast={showToast} />
         )}
+        </Suspense>
       </main>
 
       {!isBottomNavHidden && (
