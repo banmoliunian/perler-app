@@ -1,13 +1,17 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Heart, Download, Globe, Loader2, Sparkles, Pencil, Trash2, X } from 'lucide-react';
 import { exportDiyPosterNative } from '../../utils/diyExport';
 import { MARD_PALETTE } from '../../constants/colors';
+
+const GALLERY_PAGE = 24;
 
 export default function GalleryTab({ supabase, roomKey, showToast, onSwitchToDiy, setDialog }) {
     const [galleryItems, setGalleryItems] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [exportingId, setExportingId] = useState(null);
     const [deletingId, setDeletingId] = useState(null);
+    const [galleryHasMore, setGalleryHasMore] = useState(false);
+    const limitRef = useRef(GALLERY_PAGE);
 
     const isOffline = useMemo(() => !supabase, [supabase]);
 
@@ -15,17 +19,21 @@ export default function GalleryTab({ supabase, roomKey, showToast, onSwitchToDiy
         if (isOffline) {
             setIsLoading(false);
             setGalleryItems([]);
+            setGalleryHasMore(false);
             return;
         }
         setIsLoading(true);
         try {
+            const limit = limitRef.current;
             const { data, error } = await supabase
                 .from('perler_gallery')
                 .select('*')
-                .order('created_at', { ascending: false });
+                .order('created_at', { ascending: false })
+                .limit(limit);
             
             if (error) throw error;
             setGalleryItems(data || []);
+            setGalleryHasMore((data || []).length >= limit);
         } catch (e) {
             console.error(e);
             showToast("⚠️ 获取广场图纸失败");
@@ -33,6 +41,11 @@ export default function GalleryTab({ supabase, roomKey, showToast, onSwitchToDiy
             setIsLoading(false);
         }
     }, [isOffline, supabase, showToast]);
+
+    const loadMoreGallery = useCallback(() => {
+        limitRef.current += GALLERY_PAGE;
+        return fetchGallery();
+    }, [fetchGallery]);
 
     useEffect(() => { fetchGallery(); }, [fetchGallery]);
 
@@ -226,6 +239,17 @@ export default function GalleryTab({ supabase, roomKey, showToast, onSwitchToDiy
                             </div>
                         );
                     })}
+                </div>
+            )}
+
+            {!isOffline && !isLoading && galleryHasMore && galleryItems.length > 0 && (
+                <div className="flex justify-center pt-6">
+                    <button
+                        onClick={loadMoreGallery}
+                        className="px-6 py-3 rounded-xl text-xs md:text-sm font-bold text-slate-600 bg-white border border-slate-200 shadow-sm hover:bg-slate-50 hover:text-indigo-600 transition-colors"
+                    >
+                        加载更多图纸
+                    </button>
                 </div>
             )}
         </div>

@@ -10,7 +10,9 @@ const JournalTab = ({
   journalEntries, 
   setJournalEntries, 
   showToast, 
-  setDialog 
+  setDialog,
+  journalHasMore,
+  loadMoreJournals
 }) => {
   const [isManualEntry, setIsManualEntry] = useState(false);
   const [posterData, setPosterData] = useState(null);
@@ -85,6 +87,8 @@ const JournalTab = ({
         setIsManualEntry={setIsManualEntry}
         setPosterData={setPosterData}
         deleteEntry={deleteEntry}
+        journalHasMore={journalHasMore}
+        loadMoreJournals={loadMoreJournals}
       />
 
       {/* 海报预览与下载弹窗 [cite: 498-502] */}

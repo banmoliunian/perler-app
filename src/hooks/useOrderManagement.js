@@ -79,7 +79,7 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
         if (!supabase || !roomKey) return;
         setIsLoadingOrders(true);
         try {
-            const { data, error } = await supabase.from('perler_orders').select('*').eq('room_key', roomKey).eq('status', activeTab).order('created_at', { ascending: false });
+            const { data, error } = await supabase.from('perler_orders').select('*').eq('room_key', roomKey).eq('status', activeTab).order('created_at', { ascending: false }).limit(50);
             if (error) throw error;
             setOrders(data || []);
         } catch (error) {

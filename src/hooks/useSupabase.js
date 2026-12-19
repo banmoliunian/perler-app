@@ -1,6 +1,10 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../constants/config'; 
 import { createClient } from '@supabase/supabase-js';
+
+/* 分页大小：默认只拉最近这些，点「加载更多」再翻页 */
+const JOURNAL_PAGE = 30;
+const LOGS_PAGE = 80;
 
 export const useSupabase = (showToast) => {
   const [supabase, setSupabase] = useState(null);
@@ -57,40 +61,66 @@ export const useSupabase = (showToast) => {
     return () => subscription.unsubscribe();
   }, [supabase]);
 
-  // 2. 核心数据拉取与实时订阅
+  // 2. 分页拉取：默认只拿最近 N 条，点“加载更多”再翻
+  const journalLimitRef = useRef(JOURNAL_PAGE);
+  const logLimitRef = useRef(LOGS_PAGE);
+  const [journalHasMore, setJournalHasMore] = useState(false);
+  const [logsHasMore, setLogsHasMore] = useState(false);
+
+  const fetchJournals = useCallback(async () => {
+    if (!supabase || !roomKey) return;
+    const limit = journalLimitRef.current;
+    const { data, error } = await supabase
+      .from('perler_journals').select('*').eq('room_key', roomKey)
+      .order('created_at', { ascending: false }).limit(limit);
+    if (!error && data) {
+      setJournalEntries(data.map(d => ({
+        id: d.id, roomKey: d.room_key, patternImage: d.pattern_image,
+        finishedImage: d.finished_image, date: d.date, notes: d.notes,
+        tags: d.tags || [], createdAt: d.created_at
+      })));
+      setJournalHasMore(data.length >= limit);
+    }
+  }, [supabase, roomKey]);
+
+  const fetchLogs = useCallback(async () => {
+    if (!supabase || !roomKey) return;
+    const limit = logLimitRef.current;
+    const { data, error } = await supabase
+      .from('perler_inventory_logs').select('*').eq('room_key', roomKey)
+      .order('created_at', { ascending: false }).limit(limit);
+    if (!error && data) {
+      setInventoryLogs(data);
+      setLogsHasMore(data.length >= limit);
+    }
+  }, [supabase, roomKey]);
+
+  const loadMoreJournals = useCallback(() => {
+    journalLimitRef.current += JOURNAL_PAGE;
+    return fetchJournals();
+  }, [fetchJournals]);
+
+  const loadMoreLogs = useCallback(() => {
+    logLimitRef.current += LOGS_PAGE;
+    return fetchLogs();
+  }, [fetchLogs]);
+
+  // 3. 核心数据拉取与实时订阅
   useEffect(() => {
     if (!supabase || !roomKey) return;
-
-    const fetchJournals = async () => {
-      const { data, error } = await supabase.from('perler_journals').select('*').eq('room_key', roomKey).order('created_at', { ascending: false });
-      if (!error && data) {
-        setJournalEntries(data.map(d => ({ 
-          id: d.id, roomKey: d.room_key, patternImage: d.pattern_image, 
-          finishedImage: d.finished_image, date: d.date, notes: d.notes, 
-          tags: d.tags || [], createdAt: d.created_at 
-        })));
-      }
-    };
 
     const fetchInventory = async () => { 
       const { data, error } = await supabase.from('perler_inventory').select('stock').eq('room_key', roomKey).single(); 
       if (!error && data && data.stock) setInventory(data.stock); 
     };
 
-    const fetchLogs = async () => { 
-      // 🚀 1. 移除了 .limit(50) 限制，拉取全部云端日志
-      const { data, error } = await supabase.from('perler_inventory_logs').select('*').eq('room_key', roomKey).order('created_at', { ascending: false });
-      if (!error && data) setInventoryLogs(data); 
-    };
-    
     fetchJournals(); 
     fetchInventory(); 
     fetchLogs();
 
     const journalSub = supabase.channel('custom-journal-channel').on('postgres_changes', { event: '*', schema: 'public', table: 'perler_journals', filter: `room_key=eq.${roomKey}` }, () => fetchJournals()).subscribe();
     const inventorySub = supabase.channel('custom-inventory-channel').on('postgres_changes', { event: '*', schema: 'public', table: 'perler_inventory', filter: `room_key=eq.${roomKey}` }, (payload) => { if (payload.new && payload.new.stock) setInventory(payload.new.stock); }).subscribe();
-    
-    // 🚀 2. 移除了实时更新时的 .slice(0, 50) 截断限制
+
     const logsSub = supabase.channel('custom-logs-channel').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'perler_inventory_logs', filter: `room_key=eq.${roomKey}` }, (payload) => { setInventoryLogs(prev => [payload.new, ...prev]); }).subscribe();
 
     return () => { 
@@ -98,7 +128,7 @@ export const useSupabase = (showToast) => {
       supabase.removeChannel(inventorySub); 
       supabase.removeChannel(logsSub); 
     };
-  }, [supabase, roomKey]);
+  }, [supabase, roomKey, fetchJournals, fetchLogs]);
 
   // 3. 离线/本地存储后备方案
   useEffect(() => {
@@ -195,6 +225,7 @@ export const useSupabase = (showToast) => {
   return {
     supabase, roomKey, accountName,
     journalEntries, setJournalEntries, inventory, inventoryLogs,
+    journalHasMore, loadMoreJournals, logsHasMore, loadMoreLogs,
     login, logout, syncInventoryData, logInventoryAction
   };
 };

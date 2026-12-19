@@ -1,6 +1,6 @@
-import React, { useState, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useCallback, useEffect, lazy, Suspense } from 'react';
 // ✨ 1. 引入 Grid 图标
-import { LogOut, LayoutGrid, BookHeart, PackageSearch, PaintBucket, Sparkles, Brush, Globe, RefreshCw, ClipboardList, Grid } from 'lucide-react';
+import { LogOut, LayoutGrid, BookHeart, PackageSearch, PaintBucket, Sparkles, Brush, Globe, RefreshCw, ClipboardList, Grid, Sun, Moon } from 'lucide-react';
 
 import { useSupabase } from './hooks/useSupabase';
 import { usePatternGenerator } from './hooks/usePatternGenerator';
@@ -29,6 +29,17 @@ const TabFallback = () => (
 export default function App() {
   const [activeTab, setActiveTab] = useState('generator');
   const [tabInterceptor, setTabInterceptor] = useState(null);
+
+  // 主题：首屏由 index.html 的内联脚本定好，这里只负责切换与记忆
+  const [theme, setTheme] = useState(
+    () => document.documentElement.getAttribute('data-theme') || 'light'
+  );
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try { localStorage.setItem('perler-theme', theme); } catch (e) { /* 忽略隐私模式 */ }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#191815' : '#2e6f5e');
+  }, [theme]);
 
   const [isBottomNavHidden, setIsBottomNavHidden] = useState(false);
 
@@ -183,6 +194,15 @@ export default function App() {
             
             <div className="flex items-center gap-2 md:gap-4">
               <span className="text-sm font-bold text-slate-600 hidden md:inline-block">嗨，{supabaseHook.accountName}</span>
+
+              <button
+                onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+                className="p-2 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-full transition-colors flex items-center"
+                title={theme === 'dark' ? '切换到浅色' : '切换到深色'}
+                aria-label="切换深色模式"
+              >
+                {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+              </button>
               
               <button 
                 onClick={handleForceRefresh} 
@@ -262,6 +282,8 @@ export default function App() {
             roomKey={supabaseHook.roomKey}
             journalEntries={supabaseHook.journalEntries}
             setJournalEntries={supabaseHook.setJournalEntries}
+            journalHasMore={supabaseHook.journalHasMore}
+            loadMoreJournals={supabaseHook.loadMoreJournals}
             showToast={showToast}
             setDialog={setDialog}
           />
@@ -271,6 +293,8 @@ export default function App() {
           <InventoryTab
             inventory={supabaseHook.inventory}
             inventoryLogs={supabaseHook.inventoryLogs}
+            logsHasMore={supabaseHook.logsHasMore}
+            loadMoreLogs={supabaseHook.loadMoreLogs}
             syncInventoryData={supabaseHook.syncInventoryData}
             logInventoryAction={supabaseHook.logInventoryAction}
             apiKeys={supabaseHook.apiKeys}

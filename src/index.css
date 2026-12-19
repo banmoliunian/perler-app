@@ -50,6 +50,104 @@
   --color-brand-700: var(--color-indigo-700);
 }
 
+/* =========================================================
+   暗色模式：同样只换令牌。
+   · 中性色反过来（深底浅字）
+   · 主色整体提亮（深底上墨绿要够亮）
+   · 卡片用 .bg-white 的显式覆盖，这样 text-white（按钮上的白字）
+     不受影响——一个 white 变量没法同时当"卡片底"和"按钮字"
+   ========================================================= */
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-slate-50: #191815;
+  --color-slate-100: #232220;
+  --color-slate-200: #34322c;
+  --color-slate-300: #45423a;
+  --color-slate-400: #8a8274;
+  --color-slate-500: #a89e8e;
+  --color-slate-600: #c0b6a5;
+  --color-slate-700: #d6cdbd;
+  --color-slate-800: #ebe5d8;
+  --color-slate-900: #f7f3e9;
+
+  --color-indigo-50: #17241f;
+  --color-indigo-100: #1d2f28;
+  --color-indigo-200: #2a443a;
+  --color-indigo-300: #3a5d50;
+  --color-indigo-400: #4f8f7c;
+  --color-indigo-500: #62a894;
+  --color-indigo-600: #7cc0a9;
+  --color-indigo-700: #9ad4bf;
+  --color-indigo-800: #b9e3d3;
+  --color-indigo-900: #d6f0e6;
+}
+
+/* 卡片底色（只覆盖背景，不动 text-white） */
+html[data-theme="dark"] .bg-white {
+  background-color: #232220;
+}
+html[data-theme="dark"] .bg-white\/90 {
+  background-color: rgba(35, 34, 32, 0.92);
+}
+html[data-theme="dark"] .bg-white\/80 {
+  background-color: rgba(35, 34, 32, 0.82);
+}
+html[data-theme="dark"] .bg-white\/70 {
+  background-color: rgba(35, 34, 32, 0.72);
+}
+html[data-theme="dark"] .bg-white\/50 {
+  background-color: rgba(35, 34, 32, 0.5);
+}
+
+/* 深色下阴影要更黑才看得见层次 */
+html[data-theme="dark"] .shadow-sm { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+html[data-theme="dark"] .shadow-md { box-shadow: 0 4px 8px -2px rgba(0, 0, 0, 0.5); }
+html[data-theme="dark"] .shadow-lg { box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.6); }
+html[data-theme="dark"] .shadow-xl { box-shadow: 0 18px 36px -10px rgba(0, 0, 0, 0.65); }
+html[data-theme="dark"] .shadow-2xl { box-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.7); }
+
+/* 语义色（成功/警告/危险）的浅底在深色下会变成刺眼的白块，
+   这里统一压成半透明色块，文字相应提亮 */
+html[data-theme="dark"] .bg-rose-50,
+html[data-theme="dark"] .bg-rose-100 { background-color: rgba(244, 63, 94, 0.14); }
+html[data-theme="dark"] .bg-amber-50,
+html[data-theme="dark"] .bg-amber-100 { background-color: rgba(245, 158, 11, 0.14); }
+html[data-theme="dark"] .bg-emerald-50,
+html[data-theme="dark"] .bg-emerald-100 { background-color: rgba(16, 185, 129, 0.14); }
+html[data-theme="dark"] .bg-green-50 { background-color: rgba(34, 197, 94, 0.14); }
+
+html[data-theme="dark"] .text-rose-500,
+html[data-theme="dark"] .text-rose-600,
+html[data-theme="dark"] .text-rose-700,
+html[data-theme="dark"] .text-rose-800 { color: #fda4af; }
+html[data-theme="dark"] .text-amber-600,
+html[data-theme="dark"] .text-amber-700,
+html[data-theme="dark"] .text-amber-800 { color: #fcd34d; }
+html[data-theme="dark"] .text-emerald-600,
+html[data-theme="dark"] .text-emerald-700,
+html[data-theme="dark"] .text-emerald-800 { color: #6ee7b7; }
+html[data-theme="dark"] .text-green-600,
+html[data-theme="dark"] .text-green-700 { color: #86efac; }
+
+html[data-theme="dark"] .bg-red-50,
+html[data-theme="dark"] .bg-red-100 { background-color: rgba(239, 68, 68, 0.14); }
+html[data-theme="dark"] .text-red-500,
+html[data-theme="dark"] .text-red-600,
+html[data-theme="dark"] .text-red-700,
+html[data-theme="dark"] .text-red-800 { color: #fca5a5; }
+html[data-theme="dark"] .border-red-100,
+html[data-theme="dark"] .border-red-200,
+html[data-theme="dark"] .border-red-300 { border-color: rgba(239, 68, 68, 0.35); }
+
+html[data-theme="dark"] .border-rose-300 { border-color: rgba(244, 63, 94, 0.4); }
+html[data-theme="dark"] .bg-slate-50\/50 { background-color: rgba(25, 24, 21, 0.5); }html[data-theme="dark"] .border-rose-100,
+html[data-theme="dark"] .border-rose-200 { border-color: rgba(244, 63, 94, 0.35); }
+html[data-theme="dark"] .border-amber-100,
+html[data-theme="dark"] .border-amber-200 { border-color: rgba(245, 158, 11, 0.35); }
+html[data-theme="dark"] .border-emerald-100,
+html[data-theme="dark"] .border-emerald-200 { border-color: rgba(16, 185, 129, 0.35); }
+
 /* 统一基础观感 */
 html,
 body,

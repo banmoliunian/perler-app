@@ -7,6 +7,8 @@ import SmartDeductModal from './SmartDeductModal';
 const InventoryTab = ({
     inventory,
     inventoryLogs,
+    logsHasMore,
+    loadMoreLogs,
     syncInventoryData,
     logInventoryAction,
     showToast,
@@ -253,6 +255,8 @@ const InventoryTab = ({
                 isOpen={isLogModalOpen} 
                 onClose={() => setIsLogModalOpen(false)} 
                 inventoryLogs={inventoryLogs} 
+                hasMoreLogs={logsHasMore}
+                loadMoreLogs={loadMoreLogs}
                 inventory={inventory} 
                 syncInventoryData={syncInventoryData} 
                 logInventoryAction={logInventoryAction} 

@@ -6,7 +6,9 @@ const JournalList = ({
   isManualEntry, 
   setIsManualEntry,
   setPosterData,
-  deleteEntry
+  deleteEntry,
+  journalHasMore,
+  loadMoreJournals
 }) => {
   const [filterTag, setFilterTag] = useState('All');
 
@@ -122,6 +124,17 @@ const JournalList = ({
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {journalHasMore && (
+        <div className="flex justify-center pt-2">
+          <button
+            onClick={loadMoreJournals}
+            className="px-5 py-2.5 rounded-xl text-xs font-bold text-slate-600 bg-white border border-slate-200 shadow-sm hover:bg-slate-50 hover:text-indigo-600 transition-colors"
+          >
+            加载更早的记录
+          </button>
         </div>
       )}
     </div>
