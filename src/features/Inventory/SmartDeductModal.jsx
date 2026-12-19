@@ -13,9 +13,7 @@ const SmartDeductModal = ({
   inventory = {}, 
   syncInventoryData,
   logInventoryAction, 
-  showToast, 
-  aiProvider, 
-  setAiProvider
+  showToast
 }) => {
   // 🚀 核心修复 1：如果外面传进来的 activeColors 是空的，直接用你的 MARD_PALETTE 兜底！
   const safeActiveColors = (activeColors && activeColors.length > 0) ? activeColors : MARD_PALETTE;
@@ -65,13 +63,12 @@ const SmartDeductModal = ({
   };
 
   const handleStartAI = async () => {
-      const safeProvider = (aiProvider === 'qwen-max' || aiProvider === 'qwen-plus') ? 'qwen' : aiProvider;
       setModalState(prev => ({ ...prev, isLoading: true }));
       try {
         const pureBase64 = croppedBase64Src.includes(',') ? croppedBase64Src.split(',')[1] : croppedBase64Src;
         const response = await fetch('/api/analyze-image', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ mimeType: 'image/jpeg', base64Raw: pureBase64, aiProvider: safeProvider })
+            body: JSON.stringify({ mimeType: 'image/jpeg', base64Raw: pureBase64 })
         });
         const data = await response.json();
         
@@ -238,12 +235,8 @@ const SmartDeductModal = ({
                             {!modalState.hasAnalyzed && !modalState.isLoading && (
                                 <div className="flex-1 p-4 md:p-6 flex flex-col justify-center space-y-5">
                                     <div className="text-center mb-2"><Wand2 className="w-12 h-12 text-indigo-200 mx-auto mb-2" /></div>
-                                    <div>
-                                        <label className="text-[10px] font-bold text-slate-400 block mb-1">选择 AI 视觉模型</label>
-                                        <select value={aiProvider === 'qwen-max' || aiProvider === 'qwen-plus' ? 'qwen' : aiProvider} onChange={e => setAiProvider(e.target.value)} className="w-full border border-slate-200 rounded-lg px-3 py-3 text-sm font-bold bg-slate-50 outline-none focus:ring-2 focus:ring-indigo-500">
-                                            <option value="zhipu">智谱 GLM-4V (推荐)</option>
-                                            <option value="qwen">通义千问 VL-Max</option>
-                                        </select>
+                                    <div className="text-center text-xs text-slate-500 font-medium">
+                                        将用 <span className="font-bold text-indigo-600">DeepSeek</span> 识别框内图例的色号与数量
                                     </div>
                                     <button onClick={handleStartAI} className="w-full bg-indigo-600 text-white rounded-xl py-3.5 text-sm font-bold shadow-lg flex justify-center items-center"><ScanSearch className="w-4 h-4 mr-2"/> 开始智能提取</button>
                                 </div>

@@ -6,8 +6,7 @@ const ControlPanel = ({
     gridInput, setGridInput,
     legendData, colorStats, setColorStats,
     activeColor, setActiveColor,
-    nudgeCrosshair, extractAndAnalyzeLegend, extractBoardImage, processColors,
-    aiProvider, setAiProvider
+    nudgeCrosshair, extractAndAnalyzeLegend, extractBoardImage, processColors
 }) => {
 
     const getStepTitle = () => {
@@ -68,14 +67,6 @@ const ControlPanel = ({
                             )}
                             {step === 'legend_br' && (
                                 <>
-                                    <select 
-                                        value={aiProvider} 
-                                        onChange={(e) => setAiProvider(e.target.value)}
-                                        className="px-2 py-1.5 text-xs font-bold text-slate-600 bg-slate-100 rounded-lg outline-none cursor-pointer hover:bg-slate-200 transition-colors hidden md:block"
-                                    >
-                                        <option value="qwen">千问</option>
-                                        <option value="zhipu">智谱</option>
-                                    </select>
                                     <button onClick={() => setStep('legend_tl')} className="px-2.5 py-1.5 text-xs font-bold text-slate-500 hover:bg-slate-200 rounded-lg">重选</button>
                                     <button onClick={extractAndAnalyzeLegend} className="px-3 py-1.5 text-xs font-bold bg-violet-600 text-white hover:bg-violet-700 rounded-lg shadow-sm">提取清单</button>
                                 </>
@@ -120,15 +111,6 @@ const ControlPanel = ({
                             <button onClick={(e) => nudgeCrosshair(e.shiftKey ? -0.5 : -0.05, 0)} className="flex-1 py-2 bg-slate-50 hover:bg-violet-100 active:bg-violet-200 text-slate-700 rounded flex justify-center"><ChevronLeft className="w-4 h-4 md:w-5 md:h-5"/></button>
                             <button onClick={(e) => nudgeCrosshair(e.shiftKey ? 0.5 : 0.05, 0)} className="flex-1 py-2 bg-slate-50 hover:bg-violet-100 active:bg-violet-200 text-slate-700 rounded flex justify-center"><ChevronRight className="w-4 h-4 md:w-5 md:h-5"/></button>
                         </div>
-                        {step === 'legend_br' && (
-                            <div className="mt-2 flex items-center justify-center gap-2 md:hidden">
-                                <span className="text-[10px] text-slate-500">AI模型:</span>
-                                <select value={aiProvider} onChange={(e) => setAiProvider(e.target.value)} className="px-2 py-1 text-[10px] font-bold text-slate-600 bg-white border border-slate-200 rounded outline-none">
-                                    <option value="qwen">通义千问</option>
-                                    <option value="zhipu">智谱 GLM</option>
-                                </select>
-                            </div>
-                        )}
                     </div>
                 )}
 

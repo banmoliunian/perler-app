@@ -20,6 +20,16 @@ React + Vite 单页应用，七个模块：图纸生成、DIY 自由画板、图
 「发布到图纸广场」由 React 侧接管（复用 `DiyPublishModal` + `utils/diyExport` + Supabase）。
 `?embed=1` 会让画板进入嵌入模式：顶栏多一个发布按钮，并自动存草稿（切 Tab 卸载 iframe 也不丢画布）。
 
+## 环境变量
+
+| 变量 | 用途 | 生效范围 |
+| --- | --- | --- |
+| `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` | 连接 Supabase（库存、订单、图纸广场、日记） | 前端，会被打进 bundle |
+| `DEEPSEEK_API_KEY` | 图纸图例识别（`api/analyze-image.js`） | 仅服务端，**不要**加 `VITE_` 前缀 |
+
+- 部署：在 Vercel 项目设置里配同名环境变量即可。
+- 本地：`vite dev` 只跑前端，不跑 `api/`；要联调识别接口用 `vercel dev`（会读本地 `.env`）。
+
 ## 开发
 
 ```bash

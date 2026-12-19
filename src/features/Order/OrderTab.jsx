@@ -19,7 +19,6 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
     const [estimatedShippingTime, setEstimatedShippingTime] = useState('');
     const [remarks, setRemarks] = useState('');
 
-    const [aiProvider, setAiProvider] = useState(() => localStorage.getItem('perler-ai-provider') || 'zhipu');
     const [analyzeProgress, setAnalyzeProgress] = useState(null); 
     const [tempSubTasks, setTempSubTasks] = useState([]); 
     const [isCreatingOrder, setIsCreatingOrder] = useState(false);
@@ -71,7 +70,7 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
 
     const startAiAnalysis = async (filesWithCrop) => {
         setAnalyzeProgress({ current: 0, total: filesWithCrop.length, fileName: '准备中...', status: 'starting' });
-        const results = await analyzeImagesBatch(filesWithCrop, aiProvider, (progress) => setAnalyzeProgress(progress));
+        const results = await analyzeImagesBatch(filesWithCrop, (progress) => setAnalyzeProgress(progress));
         setTempSubTasks(results);
         setAnalyzeProgress(null);
         setExpandedTaskIds([]);
@@ -314,10 +313,6 @@ const OrderTab = ({ supabase, roomKey, inventory, syncInventoryData, logInventor
                                                     <Plus className="w-4 h-4 mr-1" /> 截取图例并上传
                                                     <input type="file" multiple accept="image/*" className="hidden" onChange={handleFilesSelect} disabled={isCreatingOrder} />
                                                 </label>
-                                                <select value={aiProvider} onChange={e => setAiProvider(e.target.value)} disabled={isCreatingOrder} className="border border-slate-200 rounded-xl px-2 h-full text-sm focus:ring-2 focus:ring-indigo-400 font-medium text-slate-700 w-24 md:w-32 disabled:bg-slate-100 shadow-sm bg-white outline-none">
-                                                    <option value="zhipu">智谱 GLM</option>
-                                                    <option value="qwen">通义千问</option>
-                                                </select>
                                             </div>
                                         )}
                                     </div>

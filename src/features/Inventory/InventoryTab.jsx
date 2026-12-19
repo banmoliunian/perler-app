@@ -15,7 +15,6 @@ const InventoryTab = ({
 }) => {
     const [isLogModalOpen, setIsLogModalOpen] = useState(false);
     const [smartDeductData, setSmartDeductData] = useState(null); 
-    const [aiProvider, setAiProvider] = useState(() => localStorage.getItem('perler-ai-provider') || 'zhipu');
     
     const [lowStockThreshold, setLowStockThreshold] = useState(() => { const saved = localStorage.getItem('perler-low-stock-threshold'); return saved ? Number(saved) : 200; });
     const [batchStockInput, setBatchStockInput] = useState(1000);
@@ -24,7 +23,6 @@ const InventoryTab = ({
     const [correctId, setCorrectId] = useState('');
     const [correctAmount, setCorrectAmount] = useState(0);
 
-    useEffect(() => { localStorage.setItem('perler-ai-provider', aiProvider); }, [aiProvider]);
     useEffect(() => { localStorage.setItem('perler-low-stock-threshold', lowStockThreshold); }, [lowStockThreshold]);
 
     const handleSmartDeductUpload = (e) => {
@@ -269,8 +267,6 @@ const InventoryTab = ({
                 syncInventoryData={syncInventoryData} 
                 logInventoryAction={logInventoryAction} 
                 showToast={showToast}
-                aiProvider={aiProvider}
-                setAiProvider={setAiProvider}
                 setDialog={setDialog}
             />
         </div>

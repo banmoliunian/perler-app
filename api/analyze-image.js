@@ -1,20 +1,19 @@
 // 文件路径：api/analyze-image.js
+// 图纸图例识别：只走 DeepSeek（deepseek-flash 原生支持图片输入，协议与 OpenAI 兼容）
 
 export default async function handler(req, res) {
-    // 只允许 POST 请求
     if (req.method !== 'POST') {
         return res.status(405).json({ error: '只允许 POST 请求' });
     }
 
-    const { mimeType, base64Raw, aiProvider } = req.body;
+    const { mimeType, base64Raw } = req.body || {};
+    if (!mimeType || !base64Raw) {
+        return res.status(400).json({ error: '缺少图片数据' });
+    }
 
-    const zhipuKey = process.env.ZHIPU_API_KEY;
-    const qwenKey = process.env.QWEN_API_KEY;
-
-    const currentKey = aiProvider === 'zhipu' ? zhipuKey : qwenKey;
-
-    if (!currentKey) {
-        return res.status(500).json({ error: `服务器端未配置 ${aiProvider} 的 API Key` });
+    const apiKey = process.env.DEEPSEEK_API_KEY;
+    if (!apiKey) {
+        return res.status(500).json({ error: '服务器端未配置 DEEPSEEK_API_KEY' });
     }
 
     const prompt = `你是一个极其精准的图像分析专家与数据结构化助手。用户会上传一张带有“用料清单（图例）”的【拼豆图纸】。
@@ -33,49 +32,43 @@ export default async function handler(req, res) {
     3. 【数量类型】：提取的对应数量 (count) 必须是整数类型 (Integer)，不能是字符串。
     4. 【防呆纠错】：请仔细结合上下文核对，避免将相近字符（如数字 0 与字母 O，数字 1 与字母 l、I）混淆。
     5. 如果图中完全找不到合法的色号清单，请直接返回 {"items": []}。`;
-    
+
     try {
-        let url = '';
-        let payload = {};
-
-        // 构造大模型请求
-        if (aiProvider === 'zhipu') {
-            url = 'https://open.bigmodel.cn/api/paas/v4/chat/completions';
-            payload = {
-                model: 'glm-5v-turbo',
-                messages: [{ role: 'user', content: [ { type: 'text', text: prompt }, { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Raw}` } } ] }]
-            };
-        } else {
-            url = 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
-            payload = {
-                model: 'qwen-vl-max',
-                messages: [{ role: 'user', content: [ { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Raw}` } }, { type: 'text', text: prompt } ] }]
-            };
-        }
-
-        // 后端替前端去请求大模型
-        const response = await fetch(url, {
+        const response = await fetch('https://api.deepseek.com/chat/completions', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${currentKey}`
+                'Authorization': `Bearer ${apiKey}`
             },
-            body: JSON.stringify(payload)
+            body: JSON.stringify({
+                model: 'deepseek-flash',
+                temperature: 0,
+                messages: [{
+                    role: 'user',
+                    content: [
+                        { type: 'text', text: prompt },
+                        {
+                            type: 'image_url',
+                            // detail: high 会保留原图；默认的 low 会把图缩到 512，图例里的小字就没法读了
+                            image_url: { url: `data:${mimeType};base64,${base64Raw}`, detail: 'high' }
+                        }
+                    ]
+                }]
+            })
         });
 
         if (!response.ok) {
             const errText = await response.text();
-            throw new Error(`大模型服务异常: ${response.status} - ${errText}`);
+            throw new Error(`DeepSeek 服务异常: ${response.status} - ${errText}`);
         }
 
         const data = await response.json();
-        const resultJsonStr = data.choices?.[0]?.message?.content || "[]";
+        const resultJsonStr = data.choices?.[0]?.message?.content || '{"items": []}';
 
-        // 把最纯净的文本结果返回给前端
+        // 前端还会再清洗一次（截取花括号 + 色号规范化），这里只回原始文本
         return res.status(200).json({ result: resultJsonStr });
-
     } catch (error) {
-        console.error("Vercel Serverless API Error:", error);
+        console.error('analyze-image error:', error);
         return res.status(500).json({ error: error.message });
     }
 }

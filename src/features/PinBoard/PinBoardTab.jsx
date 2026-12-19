@@ -10,8 +10,7 @@ const PinBoardTab = ({ showToast }) => {
     const [rawImageSrc, setRawImageSrc] = useState(null);
     const [boardImageSrc, setBoardImageSrc] = useState(null);
 
-    const [aiProvider, setAiProvider] = useState('qwen');
-
+  
     const [legendTL, setLegendTL] = useState({ x: 5, y: 5 });
     const [legendBR, setLegendBR] = useState({ x: 25, y: 95 });
     const [boardTL, setBoardTL] = useState({ x: 30, y: 5 });
@@ -75,7 +74,7 @@ const PinBoardTab = ({ showToast }) => {
 
     const extractAndAnalyzeLegend = async () => {
         setStep('analyzing_legend');
-        if (showToast) showToast(`🤖 正在使用 ${aiProvider === 'qwen' ? '千问' : '智谱'} 识别图纸清单...`);
+        if (showToast) showToast('🤖 正在识别图纸清单...');
 
         const image = rawImgRef.current;
         const startX = Math.min(legendTL.x, legendBR.x) / 100;
@@ -96,7 +95,7 @@ const PinBoardTab = ({ showToast }) => {
             const res = await fetch('/api/analyze-image', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ mimeType: 'image/jpeg', base64Raw, aiProvider }) 
+                body: JSON.stringify({ mimeType: 'image/jpeg', base64Raw }) 
             });
             if (!res.ok) throw new Error('API 请求失败');
             const data = await res.json();
@@ -276,7 +275,7 @@ const PinBoardTab = ({ showToast }) => {
                         extractAndAnalyzeLegend={extractAndAnalyzeLegend}
                         extractBoardImage={extractBoardImage}
                         processColors={processColors}
-                        aiProvider={aiProvider} setAiProvider={setAiProvider} 
+                         
                     />
                 </div>
             )}

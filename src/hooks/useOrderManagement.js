@@ -94,7 +94,7 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
     useEffect(() => { fetchGlobalRevenue(); }, [fetchGlobalRevenue]);
 
     // 🚀 核心改动：现在的 files 变成了包含 { file, cropDataUrl } 的对象数组
-    const analyzeImagesBatch = async (filesWithCrop, aiProvider, onProgress) => {
+    const analyzeImagesBatch = async (filesWithCrop, onProgress) => {
         let completedCount = 0;
         onProgress({ current: 0, total: filesWithCrop.length, fileName: '多线程引擎已启动...', status: 'starting' });
 
@@ -114,7 +114,7 @@ export const useOrderManagement = (supabase, roomKey, showToast) => {
                 const response = await fetch('/api/analyze-image', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ mimeType, base64Raw, aiProvider })
+                    body: JSON.stringify({ mimeType, base64Raw })
                 });
 
                 if (!response.ok) throw new Error(`API 异常: ${response.status}`);
